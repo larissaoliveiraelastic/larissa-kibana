@@ -164,11 +164,20 @@ const inlineRefs = (
 const withInlineRefs = (inputs: PageInputs | undefined): PageInputs | undefined =>
   inputs && (inlineRefs(inputs as JSONSchema7, inputs as RootSchema, new Set()) as PageInputs);
 
+/** A free-text list shows its description inside each item, not as help text under the list. */
+const hidesListDescription = (field: JSONSchema7): boolean =>
+  field.type === 'array' &&
+  !isChoiceList(field) &&
+  isSchemaObject(field.items as JSONSchema7Definition) &&
+  !Array.isArray(field.items) &&
+  (field.items as JSONSchema7).type === 'string';
+
 /** Titles the fields inside a field: an object's properties and a list's item fields. */
 const toFormField = (field: JSONSchema7): JSONSchema7 => {
-  const { items, properties, default: defaultValue, ...rest } = field;
+  const { items, properties, default: defaultValue, description, ...rest } = field;
   return {
     ...rest,
+    ...(description !== undefined && !hidesListDescription(field) ? { description } : {}),
     // The form does not show a password default. The run still applies it.
     ...(defaultValue !== undefined && !isPassword(field) ? { default: defaultValue } : {}),
     ...(properties ? { properties: toFormFields(properties) } : {}),
@@ -205,11 +214,41 @@ export const toFormSchema = (inputs: PageInputs | undefined): RJSFSchema => {
   }) as RJSFSchema;
 };
 
+const PLACEHOLDER_WIDGETS = new Set<Widget>([
+  TextWidget,
+  TextareaWidget,
+  EmailWidget,
+  PasswordWidget,
+  UrlWidget,
+  DateWidget,
+  DateTimeWidget,
+  TimeWidget,
+  UpDownWidget,
+  SelectWidget,
+]);
+
+/** The field description becomes the placeholder when the control can show one. */
+const withDescriptionPlaceholder = (field: JSONSchema7, fieldUi: UiSchema): UiSchema => {
+  const widget = fieldUi['ui:widget'];
+  if (typeof fieldUi['ui:placeholder'] === 'string') {
+    return fieldUi;
+  }
+  if (
+    typeof widget === 'function' &&
+    PLACEHOLDER_WIDGETS.has(widget as Widget) &&
+    typeof field.description === 'string' &&
+    field.description
+  ) {
+    return { ...fieldUi, 'ui:placeholder': field.description };
+  }
+  return fieldUi;
+};
+
 /** Resolves the widget component of one field, and of the fields in an object or a list item. */
 const withFieldWidgets = (field: JSONSchema7, fieldUi: UiSchema): UiSchema => {
   const named = fieldUi['ui:widget'] as PageUiWidget | undefined;
   if (named) {
-    return { ...fieldUi, 'ui:widget': WIDGETS_BY_NAME[named] };
+    return withDescriptionPlaceholder(field, { ...fieldUi, 'ui:widget': WIDGETS_BY_NAME[named] });
   }
   if (isChoiceList(field)) {
     return { ...fieldUi, 'ui:widget': CheckboxesWidget };
@@ -247,13 +286,37 @@ const withFieldWidgets = (field: JSONSchema7, fieldUi: UiSchema): UiSchema => {
     isSchemaObject(items as JSONSchema7Definition) &&
     !Array.isArray(items)
   ) {
+    const itemSchema = items as JSONSchema7;
+    const itemWithHint =
+      !isChoiceList(field) && typeof field.description === 'string' && !itemSchema.description
+        ? { ...itemSchema, description: field.description }
+        : itemSchema;
+    // Reorder stays off so the single required row uses the full width. Delete stays on;
+    // the item template hides the trash until there is a second row.
+    const isRequiredList = typeof field.minItems === 'number' && field.minItems >= 1;
     return {
       ...fieldUi,
-      items: withFieldWidgets(items as JSONSchema7, (fieldUi.items ?? {}) as UiSchema),
+      ...(isRequiredList
+        ? {
+            'ui:options': {
+              ...(fieldUi['ui:options'] as object | undefined),
+              orderable: false,
+            },
+          }
+        : {}),
+      items: withFieldWidgets(itemWithHint, (fieldUi.items ?? {}) as UiSchema),
     };
   }
-  const widget = defaultWidgetFor(field);
-  return widget ? { ...fieldUi, 'ui:widget': widget } : fieldUi;
+  const widget = field.title === 'Biography' ? TextareaWidget : defaultWidgetFor(field);
+  const resolved = widget ? { ...fieldUi, 'ui:widget': widget } : fieldUi;
+  const withRows =
+    field.title === 'Biography'
+      ? {
+          ...resolved,
+          'ui:options': { ...((resolved['ui:options'] as object | undefined) ?? {}), rows: 3 },
+        }
+      : resolved;
+  return withDescriptionPlaceholder(field, withRows);
 };
 
 /**

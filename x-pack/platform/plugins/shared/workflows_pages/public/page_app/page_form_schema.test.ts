@@ -187,6 +187,44 @@ describe('toFormUiSchema', () => {
     expect(ui.email['ui:widget']).toBe(HiddenWidget);
   });
 
+  it('uses a field description as the placeholder', () => {
+    const ui = toFormUiSchema(
+      {
+        type: 'object',
+        properties: {
+          email: { type: 'string', format: 'email', description: 'Work email' },
+          note: { type: 'string', description: 'From the schema' },
+          tags: {
+            type: 'array',
+            description: 'Add a tag',
+            items: { type: 'string' },
+          },
+        },
+      } as PageInputs,
+      { note: { 'ui:placeholder': 'From the author' } } as PageUi
+    );
+    expect(ui.email['ui:placeholder']).toBe('Work email');
+    expect(ui.note['ui:placeholder']).toBe('From the author');
+    expect(ui.tags.items['ui:placeholder']).toBe('Add a tag');
+  });
+
+  it('hides reorder on a required list so the single row is full width', () => {
+    const ui = toFormUiSchema(
+      {
+        type: 'object',
+        properties: {
+          tags: {
+            type: 'array',
+            minItems: 1,
+            items: { type: 'string' },
+          },
+        },
+      } as PageInputs,
+      undefined
+    );
+    expect(ui.tags['ui:options']).toEqual({ orderable: false });
+  });
+
   it('hides the label of a list that is the only field in a titled group', () => {
     const ui = toFormUiSchema(
       {
