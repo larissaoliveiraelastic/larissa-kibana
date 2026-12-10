@@ -17,6 +17,8 @@ interface ExceptionsLinkedToListComponentProps {
   isLoadingReferences: boolean;
   errorFetchingReferences: boolean;
   listAndReferences: ExceptionListRuleReferencesSchema[];
+  /* The FlyoutTemplate section already titles this block. */
+  hideTitle?: boolean;
 }
 
 const SectionHeader = styled(EuiTitle)`
@@ -27,6 +29,7 @@ const ExceptionsLinkedToListsComponent: React.FC<ExceptionsLinkedToListComponent
   isLoadingReferences,
   errorFetchingReferences,
   listAndReferences,
+  hideTitle = false,
 }): JSX.Element => {
   const [message, setMessage] = useState<JSX.Element | string | undefined>(
     <EuiSkeletonText lines={4} data-test-subj="exceptionItemListsTableLoading" />
@@ -47,10 +50,14 @@ const ExceptionsLinkedToListsComponent: React.FC<ExceptionsLinkedToListComponent
       hasShadow={false}
       data-test-subj="exceptionItemLinkedToListSection"
     >
-      <SectionHeader size="xs">
-        <h3>{i18n.LINKED_TO_LIST_TITLE}</h3>
-      </SectionHeader>
-      <EuiSpacer size="s" />
+      {!hideTitle && (
+        <>
+          <SectionHeader size="xs">
+            <h3>{i18n.LINKED_TO_LIST_TITLE}</h3>
+          </SectionHeader>
+          <EuiSpacer size="s" />
+        </>
+      )}
       <EuiInMemoryTable<ExceptionListRuleReferencesSchema>
         tableCaption="Table of exception lists"
         itemId="id"

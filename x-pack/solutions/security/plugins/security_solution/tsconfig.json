@@ -110,6 +110,8 @@
     "@kbn/doc-links",
     "@kbn/react-field",
     "@kbn/field-types",
+    "@kbn/flyout-template",
+    "@kbn/flyout-sections",
     "@kbn/securitysolution-rules",
     "@kbn/cases-components",
     "@kbn/event-log-plugin",

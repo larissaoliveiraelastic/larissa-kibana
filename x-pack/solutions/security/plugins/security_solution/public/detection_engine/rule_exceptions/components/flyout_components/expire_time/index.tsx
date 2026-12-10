@@ -16,6 +16,8 @@ interface ExceptionItmeExpireTimeProps {
   expireTime: Moment | undefined;
   setExpireTime: (date: Moment | undefined) => void;
   setExpireError: (errorExists: boolean) => void;
+  /* The FlyoutTemplate section already titles this block. */
+  hideTitle?: boolean;
 }
 
 const SectionHeader = styled(EuiTitle)`
@@ -26,6 +28,7 @@ const ExceptionItemExpireTime: React.FC<ExceptionItmeExpireTimeProps> = ({
   expireTime,
   setExpireTime,
   setExpireError,
+  hideTitle = false,
 }): JSX.Element => {
   const [dateTime, setDateTime] = useState<Moment | undefined>(expireTime);
   const [isInvalid, setIsInvalid] = useState(false);
@@ -50,10 +53,14 @@ const ExceptionItemExpireTime: React.FC<ExceptionItmeExpireTimeProps> = ({
 
   return (
     <div>
-      <SectionHeader size="xs">
-        <h3>{i18n.EXCEPTION_EXPIRE_TIME_HEADER}</h3>
-      </SectionHeader>
-      <EuiSpacer size="s" />
+      {!hideTitle && (
+        <>
+          <SectionHeader size="xs">
+            <h3>{i18n.EXCEPTION_EXPIRE_TIME_HEADER}</h3>
+          </SectionHeader>
+          <EuiSpacer size="s" />
+        </>
+      )}
       <EuiFormRow
         error={errors}
         isInvalid={isInvalid}

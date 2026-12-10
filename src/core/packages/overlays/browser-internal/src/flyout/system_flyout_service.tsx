@@ -368,21 +368,17 @@ export class SystemFlyoutService {
         Content: OverlayFlyoutTemplateContent
       ): OverlayRef => {
         // `session` is read but not consumed: `FlyoutTemplate` applies its own default and
-        // forwards it down, so it stays on the spread.
-        const { onClose, ...templateProps } = options;
+        // forwards it down, so it stays on the spread. `defaultSize` is not a template prop;
+        // the settings menu uses it as the size Reset returns to.
+        const { onClose, type, size, onResize, defaultSize, ...templateProps } =
+          options as OverlayFlyoutTemplateOpenOptions & { defaultSize?: SystemFlyoutSize };
+        const resetSizeTarget = defaultSize ?? size;
         const { flyoutContainer, flyoutRef, flyoutElementId, onCloseFlyout } =
           this.createManagedFlyout({
             session: templateProps.session,
             id: templateProps.id,
             onClose,
           });
-
-        // `onClose` is deliberately absent: the template keeps it a required element prop, fed
-        // by the `onClose` handed to `Content`, and composes `close` in behind it.
-        const managed: FlyoutTemplateManaged = {
-          props: { ...templateProps, id: flyoutElementId },
-          close: onCloseFlyout,
-        };
 
         render(
           <KibanaRenderContextProvider
@@ -391,11 +387,34 @@ export class SystemFlyoutService {
             theme={theme}
             userProfile={userProfile}
           >
-            <FlyoutTemplateManagedProvider value={managed}>
-              <FlyoutMountGuard onError={onCloseFlyout}>
-                <Content onClose={onCloseFlyout} />
-              </FlyoutMountGuard>
-            </FlyoutTemplateManagedProvider>
+            <SystemFlyoutController
+              initialType={type as SystemFlyoutType | undefined}
+              initialSize={size}
+              resetSizeTarget={resetSizeTarget}
+              onResize={onResize}
+            >
+              {({ type: liveType, size: liveSize, onResize: handleResize }) => {
+                // `onClose` stays off the frame props: the template requires it on the
+                // declaration, and the opener's teardown is `close`.
+                const managed: FlyoutTemplateManaged = {
+                  props: {
+                    ...templateProps,
+                    id: flyoutElementId,
+                    type: liveType,
+                    size: liveSize,
+                    onResize: handleResize,
+                  },
+                  close: onCloseFlyout,
+                };
+                return (
+                  <FlyoutTemplateManagedProvider value={managed}>
+                    <FlyoutMountGuard onError={onCloseFlyout}>
+                      <Content onClose={onCloseFlyout} />
+                    </FlyoutMountGuard>
+                  </FlyoutTemplateManagedProvider>
+                );
+              }}
+            </SystemFlyoutController>
           </KibanaRenderContextProvider>,
           flyoutContainer
         );

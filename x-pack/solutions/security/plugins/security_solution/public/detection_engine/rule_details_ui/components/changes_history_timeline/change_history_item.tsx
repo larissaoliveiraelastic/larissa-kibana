@@ -162,17 +162,21 @@ export const ChangeHistoryItem = memo(function ChangeHistoryItem({
                   </EuiText>
                 </EuiToolTip>
               </EuiFlexItem>
-              <EuiFlexItem grow={false}>
-                <EuiText size="xs">
-                  {changedFields.length > 0 && ` • ${i18n.N_CHANGES(changedFields.length)}`}
-                </EuiText>
-              </EuiFlexItem>
             </EuiFlexGroup>
           </EuiFlexItem>
         </EuiFlexGroup>
 
         <EuiFlexItem grow={false}>
-          <RuleChangeActionBadge item={item} />
+          <EuiFlexGroup alignItems="center" gutterSize="s" responsive={false}>
+            {changedFields.length > 0 && (
+              <EuiFlexItem grow={false}>
+                <EuiText size="xs">{`• ${i18n.N_CHANGES(changedFields.length)}`}</EuiText>
+              </EuiFlexItem>
+            )}
+            <EuiFlexItem grow={false}>
+              <RuleChangeActionBadge item={item} />
+            </EuiFlexItem>
+          </EuiFlexGroup>
         </EuiFlexItem>
 
         <ChangeHistoryItemPopover

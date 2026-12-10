@@ -13,11 +13,14 @@ import * as i18n from './translations';
 interface ExceptionsFlyoutMetaComponentProps {
   exceptionItemName: string;
   onChange: (value: [string, string]) => void;
+  /* The FlyoutTemplate section already titles this field. */
+  hideLabel?: boolean;
 }
 
 const ExceptionsFlyoutMetaComponent: React.FC<ExceptionsFlyoutMetaComponentProps> = ({
   exceptionItemName,
   onChange,
+  hideLabel = false,
 }): JSX.Element => {
   const onNameChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -27,9 +30,13 @@ const ExceptionsFlyoutMetaComponent: React.FC<ExceptionsFlyoutMetaComponentProps
   );
 
   return (
-    <EuiFormRow label={i18n.RULE_EXCEPTION_NAME_LABEL} data-test-subj="exceptionFlyoutName">
+    <EuiFormRow
+      label={hideLabel ? undefined : i18n.RULE_EXCEPTION_NAME_LABEL}
+      data-test-subj="exceptionFlyoutName"
+    >
       <EuiFieldText
         placeholder={i18n.RULE_EXCEPTION_NAME_PLACEHOLDER}
+        aria-label={i18n.RULE_EXCEPTION_NAME_LABEL}
         value={exceptionItemName}
         onChange={onNameChange}
         data-test-subj="exceptionFlyoutNameInput"

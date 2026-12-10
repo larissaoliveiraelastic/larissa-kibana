@@ -7,18 +7,8 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { isEmpty } from 'lodash/fp';
-import {
-  EuiBasicTable,
-  EuiButton,
-  EuiFlyout,
-  EuiFlyoutBody,
-  EuiFlyoutFooter,
-  EuiFlyoutHeader,
-  EuiSpacer,
-  EuiText,
-  EuiTitle,
-  useGeneratedHtmlId,
-} from '@elastic/eui';
+import { EuiBasicTable, EuiSpacer, EuiText } from '@elastic/eui';
+import { FlyoutTemplate } from '@kbn/flyout-template';
 
 import type { ListSchema } from '@kbn/securitysolution-io-ts-list-types';
 import { useCursor, useDeleteList, useFindLists } from '@kbn/securitysolution-list-hooks';
@@ -200,10 +190,6 @@ export const ValueListsFlyoutComponent: React.FC<ValueListsFlyoutProps> = ({
     });
   }, []);
 
-  const valueListsFlyoutTitleId = useGeneratedHtmlId({
-    prefix: 'valueListsFlyoutTitle',
-  });
-
   if (!showFlyout) {
     return null;
   }
@@ -224,13 +210,15 @@ export const ValueListsFlyoutComponent: React.FC<ValueListsFlyoutProps> = ({
 
   return (
     <>
-      <EuiFlyout onClose={onClose} maxWidth={800} aria-labelledby={valueListsFlyoutTitleId}>
-        <EuiFlyoutHeader>
-          <EuiTitle>
-            <h2 id={valueListsFlyoutTitleId}>{i18n.VALUE_LISTS_FLYOUT_TITLE}</h2>
-          </EuiTitle>
-        </EuiFlyoutHeader>
-        <EuiFlyoutBody>
+      <FlyoutTemplate
+        onClose={onClose}
+        maxWidth={800}
+        session="never"
+        aria-label={i18n.VALUE_LISTS_FLYOUT_TITLE}
+        data-test-subj="value-lists-flyout"
+      >
+        <FlyoutTemplate.Header title={i18n.VALUE_LISTS_FLYOUT_TITLE} />
+        <FlyoutTemplate.Body>
           <ValueListsForm onSuccess={handleUploadSuccess} onError={handleUploadError} />
           <EuiSpacer />
           <EuiText size="s">
@@ -245,13 +233,15 @@ export const ValueListsFlyoutComponent: React.FC<ValueListsFlyoutProps> = ({
             onChange={handleTableChange}
             pagination={pagination}
           />
-        </EuiFlyoutBody>
-        <EuiFlyoutFooter>
-          <EuiButton data-test-subj="value-lists-flyout-close-action" onClick={onClose}>
-            {i18n.CLOSE_BUTTON}
-          </EuiButton>
-        </EuiFlyoutFooter>
-      </EuiFlyout>
+        </FlyoutTemplate.Body>
+        <FlyoutTemplate.Footer>
+          <FlyoutTemplate.Footer.PrimaryAction
+            label={i18n.CLOSE_BUTTON}
+            onClick={onClose}
+            data-test-subj="value-lists-flyout-close-action"
+          />
+        </FlyoutTemplate.Footer>
+      </FlyoutTemplate>
       <ReferenceErrorModal
         cancelText={i18n.REFERENCE_MODAL_CANCEL_BUTTON}
         confirmText={i18n.REFERENCE_MODAL_CONFIRM_BUTTON}

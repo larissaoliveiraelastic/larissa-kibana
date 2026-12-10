@@ -7,19 +7,9 @@
 
 import type { FC } from 'react';
 import React from 'react';
+import { EuiSpacer } from '@elastic/eui';
 import type { EuiFlyoutSize } from '@elastic/eui';
-import {
-  EuiButton,
-  EuiButtonEmpty,
-  EuiFlexGroup,
-  EuiFlexItem,
-  EuiFlyout,
-  EuiFlyoutBody,
-  EuiFlyoutFooter,
-  EuiFlyoutHeader,
-  EuiTitle,
-  useGeneratedHtmlId,
-} from '@elastic/eui';
+import { FlyoutTemplate } from '@kbn/flyout-template';
 
 import type { FormHook } from '../../../../../../shared_imports';
 import { Form } from '../../../../../../shared_imports';
@@ -45,45 +35,35 @@ const BulkEditFormWrapperComponent: FC<BulkEditFormWrapperProps> = ({
   onSubmit,
   flyoutSize = 's',
 }) => {
-  const simpleFlyoutTitleId = useGeneratedHtmlId({
-    prefix: 'RulesBulkEditForm',
-  });
-
   const { isValid } = form;
   return (
-    <EuiFlyout ownFocus onClose={onClose} aria-labelledby={simpleFlyoutTitleId} size={flyoutSize}>
-      <EuiFlyoutHeader hasBorder>
-        <EuiTitle size="m" data-test-subj="rulesBulkEditFormTitle">
-          <h2 id={simpleFlyoutTitleId}>{title}</h2>
-        </EuiTitle>
-      </EuiFlyoutHeader>
-      <EuiFlyoutBody banner={banner}>
+    <FlyoutTemplate
+      ownFocus
+      onClose={onClose}
+      aria-label={title}
+      size={flyoutSize}
+      session="never"
+    >
+      <FlyoutTemplate.Header title={title} data-test-subj="rulesBulkEditFormTitle" />
+      <FlyoutTemplate.Body>
+        {banner}
+        {banner != null && <EuiSpacer size="m" />}
         <Form form={form}>{children}</Form>
-      </EuiFlyoutBody>
-      <EuiFlyoutFooter>
-        <EuiFlexGroup justifyContent="spaceBetween">
-          <EuiFlexItem grow={false}>
-            <EuiButtonEmpty
-              onClick={onClose}
-              flush="left"
-              data-test-subj="rulesBulkEditFormCancelBtn"
-            >
-              {i18n.BULK_EDIT_FLYOUT_FORM_CANCEL}
-            </EuiButtonEmpty>
-          </EuiFlexItem>
-          <EuiFlexItem grow={false}>
-            <EuiButton
-              onClick={onSubmit}
-              fill
-              disabled={isValid === false}
-              data-test-subj="rulesBulkEditFormSaveBtn"
-            >
-              {i18n.BULK_EDIT_FLYOUT_FORM_SAVE}
-            </EuiButton>
-          </EuiFlexItem>
-        </EuiFlexGroup>
-      </EuiFlyoutFooter>
-    </EuiFlyout>
+      </FlyoutTemplate.Body>
+      <FlyoutTemplate.Footer>
+        <FlyoutTemplate.Footer.SecondaryAction
+          label={i18n.BULK_EDIT_FLYOUT_FORM_CANCEL}
+          onClick={onClose}
+          data-test-subj="rulesBulkEditFormCancelBtn"
+        />
+        <FlyoutTemplate.Footer.PrimaryAction
+          label={i18n.BULK_EDIT_FLYOUT_FORM_SAVE}
+          onClick={onSubmit}
+          isDisabled={isValid === false}
+          data-test-subj="rulesBulkEditFormSaveBtn"
+        />
+      </FlyoutTemplate.Footer>
+    </FlyoutTemplate>
   );
 };
 

@@ -6,14 +6,7 @@
  */
 
 import React, { useState, useMemo, useCallback } from 'react';
-import {
-  EuiTitle,
-  EuiAccordion,
-  EuiSpacer,
-  EuiFlexGroup,
-  EuiHorizontalRule,
-  useGeneratedHtmlId,
-} from '@elastic/eui';
+import { FlyoutAccordion } from '@kbn/flyout-sections';
 import type { EuiDescriptionListProps } from '@elastic/eui';
 import type { RuleResponse } from '../../../../../common/api/detection_engine/model/rule_schema';
 import { RuleAboutSection, Description } from './rule_about_section';
@@ -59,33 +52,14 @@ export const useOverviewTabSections = () => {
 interface ExpandableSectionProps {
   title: string;
   isOpen: boolean;
-  toggle: () => void;
   children: React.ReactNode;
 }
 
-const ExpandableSection = ({ title, isOpen, toggle, children }: ExpandableSectionProps) => {
-  const accordionId = useGeneratedHtmlId({ prefix: 'accordion' });
-
-  return (
-    <EuiAccordion
-      forceState={isOpen ? 'open' : 'closed'}
-      onToggle={toggle}
-      paddingSize="none"
-      id={accordionId}
-      buttonContent={
-        <EuiTitle size="s">
-          <h3>{title}</h3>
-        </EuiTitle>
-      }
-      initialIsOpen={true}
-    >
-      <EuiSpacer size="m" />
-      <EuiFlexGroup gutterSize="none" direction="column">
-        {children}
-      </EuiFlexGroup>
-    </EuiAccordion>
-  );
-};
+const ExpandableSection = ({ title, isOpen, children }: ExpandableSectionProps) => (
+  <FlyoutAccordion title={title} initialIsOpen={isOpen}>
+    {children}
+  </FlyoutAccordion>
+);
 
 interface RuleOverviewTabProps {
   rule: Partial<RuleResponse>;
@@ -98,46 +72,32 @@ export const RuleOverviewTab = ({
   rule,
   columnWidths = DEFAULT_DESCRIPTION_LIST_COLUMN_WIDTHS,
   expandedOverviewSections,
-  toggleOverviewSection,
 }: RuleOverviewTabProps) => {
   return (
     <>
-      <EuiSpacer size="m" />
-      <ExpandableSection
-        title={i18n.ABOUT_SECTION_LABEL}
-        isOpen={expandedOverviewSections.about}
-        toggle={toggleOverviewSection.about}
-      >
+      <ExpandableSection title={i18n.ABOUT_SECTION_LABEL} isOpen={expandedOverviewSections.about}>
         {rule.description && <Description description={rule.description} />}
         <RuleAboutSection rule={rule} columnWidths={columnWidths} hideDescription hideName />
       </ExpandableSection>
-      <EuiHorizontalRule margin="m" />
       <ExpandableSection
         title={i18n.DEFINITION_SECTION_LABEL}
         isOpen={expandedOverviewSections.definition}
-        toggle={toggleOverviewSection.definition}
       >
         <RuleDefinitionSection rule={rule} columnWidths={columnWidths} />
       </ExpandableSection>
-      <EuiHorizontalRule margin="m" />
       <ExpandableSection
         title={i18n.SCHEDULE_SECTION_LABEL}
         isOpen={expandedOverviewSections.schedule}
-        toggle={toggleOverviewSection.schedule}
       >
         <RuleScheduleSection rule={rule} columnWidths={columnWidths} />
       </ExpandableSection>
       {rule.setup && (
-        <>
-          <EuiHorizontalRule margin="m" />
-          <ExpandableSection
-            title={i18n.SETUP_GUIDE_SECTION_LABEL}
-            isOpen={expandedOverviewSections.setup}
-            toggle={toggleOverviewSection.setup}
-          >
-            <RuleSetupGuideSection setup={rule.setup} />
-          </ExpandableSection>
-        </>
+        <ExpandableSection
+          title={i18n.SETUP_GUIDE_SECTION_LABEL}
+          isOpen={expandedOverviewSections.setup}
+        >
+          <RuleSetupGuideSection setup={rule.setup} />
+        </ExpandableSection>
       )}
     </>
   );

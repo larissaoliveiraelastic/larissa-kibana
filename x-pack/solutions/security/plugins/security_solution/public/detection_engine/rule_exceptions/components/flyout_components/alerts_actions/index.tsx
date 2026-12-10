@@ -56,6 +56,8 @@ interface ExceptionsFlyoutAlertsActionsComponentProps {
   onSingleAlertCloseCheckboxChange?: (arg: boolean) => void;
   onDisableBulkClose: (arg: boolean) => void;
   onCloseAlertsReasonChange?: (reason?: AlertClosingReason) => void;
+  /* The FlyoutTemplate section already titles this block. */
+  hideTitle?: boolean;
 }
 
 const ExceptionItemsFlyoutAlertsActionsComponent: React.FC<
@@ -80,6 +82,7 @@ const ExceptionItemsFlyoutAlertsActionsComponent: React.FC<
   onBulkCloseCheckboxChange,
   onSingleAlertCloseCheckboxChange,
   onCloseAlertsReasonChange,
+  hideTitle = false,
 }): JSX.Element => {
   const sectionRef = useRef<HTMLElement>(null);
   // Set when the user checks a close option. This section sits at the bottom of
@@ -153,10 +156,14 @@ const ExceptionItemsFlyoutAlertsActionsComponent: React.FC<
 
   return (
     <FlyoutCheckboxesSection ref={sectionRef}>
-      <SectionHeader size="xs">
-        <h3>{i18n.CLOSE_ALERTS_SECTION_TITLE}</h3>
-      </SectionHeader>
-      <EuiSpacer size="s" />
+      {!hideTitle && (
+        <>
+          <SectionHeader size="xs">
+            <h3>{i18n.CLOSE_ALERTS_SECTION_TITLE}</h3>
+          </SectionHeader>
+          <EuiSpacer size="s" />
+        </>
+      )}
       {alertData != null && alertStatus !== 'closed' && (
         <EuiFormRow fullWidth>
           <EuiCheckbox

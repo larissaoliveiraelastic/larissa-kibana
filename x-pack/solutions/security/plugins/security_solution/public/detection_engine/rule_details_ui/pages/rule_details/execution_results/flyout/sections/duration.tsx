@@ -6,18 +6,10 @@
  */
 
 import React from 'react';
-import {
-  EuiAccordion,
-  EuiFlexGroup,
-  EuiFlexItem,
-  EuiPanel,
-  EuiSpacer,
-  EuiText,
-  useGeneratedHtmlId,
-} from '@elastic/eui';
-import * as i18n from '../../translations';
-import { AccordionButtonContent, FieldLabel, SectionSeparator, Tooltip } from '../shared';
+import { EuiFlexGroup, EuiFlexItem, EuiSpacer, EuiText } from '@elastic/eui';
 import { humanizeDuration } from '../../utils';
+import * as i18n from '../../translations';
+import { ExecutionSection, FieldLabel, SectionSeparator, Tooltip } from '../shared';
 
 interface DurationBreakdownSectionProps {
   totalSearchDurationMs: number | null;
@@ -27,54 +19,40 @@ interface DurationBreakdownSectionProps {
 export const DurationBreakdownSection: React.FC<DurationBreakdownSectionProps> = ({
   totalSearchDurationMs,
   totalIndexingDurationMs,
-}) => {
-  const accordionId = useGeneratedHtmlId({ prefix: 'durationBreakdown' });
-
-  return (
-    <EuiAccordion
-      id={accordionId}
-      buttonContent={
-        <AccordionButtonContent
-          tooltip={
-            <Tooltip
-              items={[
-                {
-                  title: i18n.FLYOUT_SEARCH_DURATION,
-                  description: i18n.FLYOUT_TOOLTIP_SEARCH_DURATION,
-                },
-                {
-                  title: i18n.FLYOUT_INDEX_DURATION,
-                  description: i18n.FLYOUT_TOOLTIP_INDEXING_TOTAL,
-                },
-              ]}
-            />
-          }
-        >
-          {i18n.FLYOUT_ACCORDION_DURATION_BREAKDOWN}
-        </AccordionButtonContent>
-      }
-      initialIsOpen
-    >
-      <EuiSpacer size="s" />
-      <EuiPanel hasBorder paddingSize="m">
-        <EuiFlexGroup>
-          <EuiFlexItem>
-            <FieldLabel label={i18n.FLYOUT_SEARCH_DURATION} />
-            <EuiSpacer size="xs" />
-            <EuiText size="s" data-test-subj="executionDetailsFlyoutSearchDuration">
-              {totalSearchDurationMs !== null ? humanizeDuration(totalSearchDurationMs) : '—'}
-            </EuiText>
-          </EuiFlexItem>
-          <SectionSeparator />
-          <EuiFlexItem>
-            <FieldLabel label={i18n.FLYOUT_INDEX_DURATION} />
-            <EuiSpacer size="xs" />
-            <EuiText size="s" data-test-subj="executionDetailsFlyoutIndexDuration">
-              {totalIndexingDurationMs !== null ? humanizeDuration(totalIndexingDurationMs) : '—'}
-            </EuiText>
-          </EuiFlexItem>
-        </EuiFlexGroup>
-      </EuiPanel>
-    </EuiAccordion>
-  );
-};
+}) => (
+  <ExecutionSection
+    title={i18n.FLYOUT_ACCORDION_DURATION_BREAKDOWN}
+    tooltip={
+      <Tooltip
+        items={[
+          {
+            title: i18n.FLYOUT_SEARCH_DURATION,
+            description: i18n.FLYOUT_TOOLTIP_SEARCH_DURATION,
+          },
+          {
+            title: i18n.FLYOUT_INDEX_DURATION,
+            description: i18n.FLYOUT_TOOLTIP_INDEXING_TOTAL,
+          },
+        ]}
+      />
+    }
+  >
+    <EuiFlexGroup>
+      <EuiFlexItem>
+        <FieldLabel label={i18n.FLYOUT_SEARCH_DURATION} />
+        <EuiSpacer size="xs" />
+        <EuiText size="s" data-test-subj="executionDetailsFlyoutSearchDuration">
+          {totalSearchDurationMs !== null ? humanizeDuration(totalSearchDurationMs) : '—'}
+        </EuiText>
+      </EuiFlexItem>
+      <SectionSeparator />
+      <EuiFlexItem>
+        <FieldLabel label={i18n.FLYOUT_INDEX_DURATION} />
+        <EuiSpacer size="xs" />
+        <EuiText size="s" data-test-subj="executionDetailsFlyoutIndexDuration">
+          {totalIndexingDurationMs !== null ? humanizeDuration(totalIndexingDurationMs) : '—'}
+        </EuiText>
+      </EuiFlexItem>
+    </EuiFlexGroup>
+  </ExecutionSection>
+);

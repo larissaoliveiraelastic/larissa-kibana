@@ -7,19 +7,9 @@
 
 import React from 'react';
 import { css } from '@emotion/react';
-import {
-  EuiAccordion,
-  EuiFlexGroup,
-  EuiFlexItem,
-  EuiIcon,
-  EuiPanel,
-  EuiSpacer,
-  EuiText,
-  useEuiTheme,
-  useGeneratedHtmlId,
-} from '@elastic/eui';
+import { EuiFlexGroup, EuiFlexItem, EuiIcon, EuiSpacer, EuiText, useEuiTheme } from '@elastic/eui';
 import * as i18n from '../../translations';
-import { AccordionButtonContent, FieldLabel, Tooltip } from '../shared';
+import { ExecutionSection, FieldLabel, Tooltip } from '../shared';
 
 const arrowItemCss = css`
   align-items: center;
@@ -37,55 +27,43 @@ export const AlertsSection: React.FC<AlertsSectionProps> = ({ alertCount, candid
     padding-left: ${euiTheme.size.l};
   `;
 
-  const accordionId = useGeneratedHtmlId({ prefix: 'alerts' });
-
   return (
-    <EuiAccordion
-      id={accordionId}
-      buttonContent={
-        <AccordionButtonContent
-          tooltip={
-            <Tooltip
-              items={[
-                {
-                  title: i18n.FLYOUT_CANDIDATE_ALERTS,
-                  description: i18n.FLYOUT_TOOLTIP_CANDIDATE_ALERTS,
-                },
-                {
-                  title: i18n.ALERTS_CREATED,
-                  description: i18n.FLYOUT_TOOLTIP_ALERTS_CREATED,
-                },
-              ]}
-            />
-          }
-        >
-          {i18n.FLYOUT_ACCORDION_ALERTS}
-        </AccordionButtonContent>
+    <ExecutionSection
+      title={i18n.FLYOUT_ACCORDION_ALERTS}
+      tooltip={
+        <Tooltip
+          items={[
+            {
+              title: i18n.FLYOUT_CANDIDATE_ALERTS,
+              description: i18n.FLYOUT_TOOLTIP_CANDIDATE_ALERTS,
+            },
+            {
+              title: i18n.ALERTS_CREATED,
+              description: i18n.FLYOUT_TOOLTIP_ALERTS_CREATED,
+            },
+          ]}
+        />
       }
-      initialIsOpen
     >
-      <EuiSpacer size="s" />
-      <EuiPanel hasBorder paddingSize="m">
-        <EuiFlexGroup alignItems="center">
-          <EuiFlexItem grow={false}>
-            <FieldLabel label={i18n.FLYOUT_CANDIDATE_ALERTS} />
-            <EuiSpacer size="xs" />
-            <EuiText size="s" data-test-subj="executionDetailsFlyoutCandidateCount">
-              {candidateCount ?? '—'}
-            </EuiText>
-          </EuiFlexItem>
-          <EuiFlexItem css={arrowItemCss}>
-            <EuiIcon type="sortRight" aria-hidden={true} />
-          </EuiFlexItem>
-          <EuiFlexItem grow={false} css={alertsItemCss}>
-            <FieldLabel label={i18n.ALERTS_CREATED} />
-            <EuiSpacer size="xs" />
-            <EuiText size="s" data-test-subj="executionDetailsFlyoutAlertCount">
-              {alertCount ?? '—'}
-            </EuiText>
-          </EuiFlexItem>
-        </EuiFlexGroup>
-      </EuiPanel>
-    </EuiAccordion>
+      <EuiFlexGroup alignItems="center">
+        <EuiFlexItem grow={false}>
+          <FieldLabel label={i18n.FLYOUT_CANDIDATE_ALERTS} />
+          <EuiSpacer size="xs" />
+          <EuiText size="s" data-test-subj="executionDetailsFlyoutCandidateCount">
+            {candidateCount ?? '—'}
+          </EuiText>
+        </EuiFlexItem>
+        <EuiFlexItem css={arrowItemCss}>
+          <EuiIcon type="sortRight" aria-hidden={true} />
+        </EuiFlexItem>
+        <EuiFlexItem grow={false} css={alertsItemCss}>
+          <FieldLabel label={i18n.ALERTS_CREATED} />
+          <EuiSpacer size="xs" />
+          <EuiText size="s" data-test-subj="executionDetailsFlyoutAlertCount">
+            {alertCount ?? '—'}
+          </EuiText>
+        </EuiFlexItem>
+      </EuiFlexGroup>
+    </ExecutionSection>
   );
 };

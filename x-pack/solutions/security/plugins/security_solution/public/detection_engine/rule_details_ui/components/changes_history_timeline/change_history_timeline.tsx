@@ -20,14 +20,12 @@ import { css } from '@emotion/react';
 import { useUserPrivileges } from '../../../../common/components/user_privileges';
 import type { RuleHistoryItem } from '../../../../../common/api/detection_engine/rule_management';
 import { ChangeHistoryItem } from './change_history_item';
-import { TrackingStartedFooter } from './change_history_footer';
 import { DIFFABLE_CHANGE_ACTIONS } from './constants';
 import * as i18n from './translations';
 
 interface ChangeHistoryTimelineProps {
   items: RuleHistoryItem[];
   selectedItem?: RuleHistoryItem;
-  startedAt?: Date;
   isLoading?: boolean;
   restoringItemId?: string;
   onSelectItem?: (item: RuleHistoryItem) => void;
@@ -41,7 +39,6 @@ interface ChangeHistoryTimelineProps {
 export function RuleChangesHistoryTimeline({
   items,
   selectedItem,
-  startedAt,
   isLoading,
   restoringItemId,
   onSelectItem,
@@ -137,7 +134,6 @@ export function RuleChangesHistoryTimeline({
         )}
         <EuiSpacer size="s" />
       </div>
-      {startedAt && <TrackingStartedFooter startedAt={startedAt} />}
     </div>
   );
 }

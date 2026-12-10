@@ -11,9 +11,6 @@ import {
   EuiBadge,
   EuiButtonEmpty,
   EuiBasicTable,
-  EuiFlyout,
-  EuiFlyoutBody,
-  EuiFlyoutHeader,
   EuiPanel,
   EuiSpacer,
   EuiText,
@@ -25,6 +22,7 @@ import {
   EuiToolTip,
 } from '@elastic/eui';
 import { FormattedMessage } from '@kbn/i18n-react';
+import { FlyoutTemplate } from '@kbn/flyout-template';
 import type { GapAutoFillSchedulerLogsResponseBodyV1 } from '@kbn/alerting-plugin/common/routes/gaps/apis/gap_auto_fill_scheduler';
 import { GAP_AUTO_FILL_STATUS, type GapAutoFillStatus } from '@kbn/alerting-plugin/common';
 import { CallOutSwitcher } from '../../../../common/components/callouts';
@@ -247,20 +245,16 @@ export const GapAutoFillLogsFlyout = ({ isOpen, onClose }: GapAutoFillLogsFlyout
   }
 
   return (
-    <>
-      <EuiFlyout
-        ownFocus
-        onClose={onClose}
-        size="l"
-        aria-labelledby="gapAutoFillLogs"
-        data-test-subj="gap-auto-fill-logs"
-      >
-        <EuiFlyoutHeader hasBorder>
-          <EuiTitle size="m">
-            <h2 id="gapAutoFillLogs">{i18n.GAP_AUTO_FILL_LOGS_TITLE}</h2>
-          </EuiTitle>
-        </EuiFlyoutHeader>
-        <EuiFlyoutBody>
+    <FlyoutTemplate
+      ownFocus
+      onClose={onClose}
+      size="l"
+      session="never"
+      aria-label={i18n.GAP_AUTO_FILL_LOGS_TITLE}
+      data-test-subj="gap-auto-fill-logs"
+    >
+      <FlyoutTemplate.Header title={i18n.GAP_AUTO_FILL_LOGS_TITLE} />
+      <FlyoutTemplate.Body>
           <EuiPanel hasBorder>
             <EuiFlexGroup gutterSize="xl">
               <EuiFlexItem grow={false}>
@@ -354,8 +348,7 @@ export const GapAutoFillLogsFlyout = ({ isOpen, onClose }: GapAutoFillLogsFlyout
               data-test-subj="gap-auto-fill-logs-table"
             />
           </EuiPanel>
-        </EuiFlyoutBody>
-      </EuiFlyout>
-    </>
+      </FlyoutTemplate.Body>
+    </FlyoutTemplate>
   );
 };

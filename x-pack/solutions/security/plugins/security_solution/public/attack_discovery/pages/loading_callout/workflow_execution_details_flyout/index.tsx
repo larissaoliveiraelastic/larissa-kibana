@@ -6,13 +6,7 @@
  */
 
 import React, { useCallback } from 'react';
-import {
-  EuiFlyout,
-  EuiFlyoutBody,
-  EuiFlyoutHeader,
-  EuiTitle,
-  useGeneratedHtmlId,
-} from '@elastic/eui';
+import { FlyoutTemplate } from '@kbn/flyout-template';
 
 import { WorkflowExecutionDetails } from './workflow_execution_details';
 import type { WorkflowExecutionDetailsProps } from './workflow_execution_details';
@@ -24,31 +18,24 @@ const WorkflowExecutionDetailsFlyoutComponent: React.FC<WorkflowExecutionDetails
   props
 ) => {
   const { onClose } = props;
-  const flyoutTitleId = useGeneratedHtmlId({
-    prefix: 'workflowExecutionDetailsFlyout',
-  });
 
   const handleClose = useCallback(() => {
     onClose();
   }, [onClose]);
 
   return (
-    <EuiFlyout
-      aria-labelledby={flyoutTitleId}
+    <FlyoutTemplate
+      aria-label={i18n.WORKFLOW_EXECUTION_DETAILS}
       data-test-subj="workflowExecutionDetailsFlyout"
       onClose={handleClose}
+      session="never"
       size="m"
     >
-      <EuiFlyoutHeader hasBorder>
-        <EuiTitle size="m">
-          <h2 id={flyoutTitleId}>{i18n.WORKFLOW_EXECUTION_DETAILS}</h2>
-        </EuiTitle>
-      </EuiFlyoutHeader>
-
-      <EuiFlyoutBody>
+      <FlyoutTemplate.Header title={i18n.WORKFLOW_EXECUTION_DETAILS} />
+      <FlyoutTemplate.Body>
         <WorkflowExecutionDetails {...props} />
-      </EuiFlyoutBody>
-    </EuiFlyout>
+      </FlyoutTemplate.Body>
+    </FlyoutTemplate>
   );
 };
 

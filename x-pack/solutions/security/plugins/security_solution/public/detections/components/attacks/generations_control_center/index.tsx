@@ -6,7 +6,6 @@
  */
 
 import {
-  EuiButtonEmpty,
   EuiEmptyPrompt,
   EuiFlyout,
   EuiFlyoutBody,
@@ -14,6 +13,7 @@ import {
   EuiTitle,
   useGeneratedHtmlId,
 } from '@elastic/eui';
+import { FlyoutTemplate } from '@kbn/flyout-template';
 import type { AIConnector } from '@kbn/elastic-assistant';
 import { useAssistantContext } from '@kbn/elastic-assistant';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -82,37 +82,25 @@ const GenerationsControlCenterFlyoutComponent: React.FC<Props> = ({
     refetch();
   }, [refetch]);
 
-  const isDetailMode = selectedGeneration != null;
-
-  return (
-    <EuiFlyout
-      aria-labelledby={flyoutTitleId}
-      data-test-subj={GENERATIONS_CONTROL_CENTER_FLYOUT_TEST_ID}
-      onClose={onClose}
-      size="m"
-    >
-      <EuiFlyoutHeader hasBorder>
-        {isDetailMode && (
-          <EuiButtonEmpty
-            data-test-subj={GENERATIONS_CONTROL_CENTER_BACK_BUTTON_TEST_ID}
-            flush="left"
-            iconType="chevronSingleLeft"
-            onClick={handleBack}
-            size="s"
-          >
-            {i18n.BACK_TO_GENERATIONS}
-          </EuiButtonEmpty>
-        )}
-
-        <EuiTitle size="m">
-          <h2 id={flyoutTitleId}>
-            {isDetailMode ? i18n.WORKFLOW_EXECUTION_DETAILS : i18n.GENERATIONS_TITLE}
-          </h2>
-        </EuiTitle>
-      </EuiFlyoutHeader>
-
-      <EuiFlyoutBody>
-        {isDetailMode ? (
+  if (selectedGeneration != null) {
+    return (
+      <FlyoutTemplate
+        aria-label={i18n.WORKFLOW_EXECUTION_DETAILS}
+        data-test-subj={GENERATIONS_CONTROL_CENTER_FLYOUT_TEST_ID}
+        flyoutMenuProps={{
+          showBackButton: true,
+          backButtonProps: {
+            onClick: handleBack,
+            label: i18n.BACK_TO_GENERATIONS,
+            'data-test-subj': GENERATIONS_CONTROL_CENTER_BACK_BUTTON_TEST_ID,
+          },
+        }}
+        onClose={onClose}
+        session="never"
+        size="m"
+      >
+        <FlyoutTemplate.Header title={i18n.WORKFLOW_EXECUTION_DETAILS} />
+        <FlyoutTemplate.Body>
           <WorkflowExecutionDetails
             {...getWorkflowExecutionDetailsProps({
               aiConnectors,
@@ -122,7 +110,26 @@ const GenerationsControlCenterFlyoutComponent: React.FC<Props> = ({
             http={http}
             onClose={onClose}
           />
-        ) : generationsData != null && nonDismissedCount === 0 ? (
+        </FlyoutTemplate.Body>
+      </FlyoutTemplate>
+    );
+  }
+
+  return (
+    <EuiFlyout
+      aria-labelledby={flyoutTitleId}
+      data-test-subj={GENERATIONS_CONTROL_CENTER_FLYOUT_TEST_ID}
+      onClose={onClose}
+      size="m"
+    >
+      <EuiFlyoutHeader hasBorder>
+        <EuiTitle size="m">
+          <h2 id={flyoutTitleId}>{i18n.GENERATIONS_TITLE}</h2>
+        </EuiTitle>
+      </EuiFlyoutHeader>
+
+      <EuiFlyoutBody>
+        {generationsData != null && nonDismissedCount === 0 ? (
           <EuiEmptyPrompt
             data-test-subj={GENERATIONS_CONTROL_CENTER_EMPTY_STATE_TEST_ID}
             title={<h2>{i18n.NO_GENERATIONS_TITLE}</h2>}

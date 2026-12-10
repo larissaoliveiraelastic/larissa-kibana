@@ -15,6 +15,8 @@ import { getRulesTableColumn } from '../utils';
 
 interface ExceptionsLinkedToRuleComponentProps {
   rule: Rule;
+  /* The FlyoutTemplate section already titles this block. */
+  hideTitle?: boolean;
 }
 
 const SectionHeader = styled(EuiTitle)`
@@ -23,13 +25,18 @@ const SectionHeader = styled(EuiTitle)`
 
 const ExceptionsLinkedToRuleComponent: React.FC<ExceptionsLinkedToRuleComponentProps> = ({
   rule,
+  hideTitle = false,
 }): JSX.Element => {
   return (
-    <>
-      <SectionHeader size="xs" data-test-subj="exceptionItemLinkedToRuleSection">
-        <h3>{i18n.LINKED_TO_RULE_TITLE}</h3>
-      </SectionHeader>
-      <EuiSpacer size="s" />
+    <div data-test-subj="exceptionItemLinkedToRuleSection">
+      {!hideTitle && (
+        <>
+          <SectionHeader size="xs">
+            <h3>{i18n.LINKED_TO_RULE_TITLE}</h3>
+          </SectionHeader>
+          <EuiSpacer size="s" />
+        </>
+      )}
       <EuiInMemoryTable<Rule>
         tableCaption="Rules table"
         itemId="id"
@@ -38,7 +45,7 @@ const ExceptionsLinkedToRuleComponent: React.FC<ExceptionsLinkedToRuleComponentP
         sorting
         data-test-subj="addExceptionToRulesTable"
       />
-    </>
+    </div>
   );
 };
 
