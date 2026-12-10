@@ -32,7 +32,13 @@ import type {
 import { getSubmitButtonOptions } from '@rjsf/utils';
 import React from 'react';
 import { i18n } from '@kbn/i18n';
-import { CheckboxesWidget, HiddenWidget, JsonObjectField, RadioWidget } from './page_widgets';
+import {
+  CheckboxWidget,
+  CheckboxesWidget,
+  HiddenWidget,
+  JsonObjectField,
+  RadioWidget,
+} from './page_widgets';
 
 const moveUpLabel = i18n.translate('workflowsPages.form.array.moveUp', {
   defaultMessage: 'Move up',
@@ -54,6 +60,8 @@ const ROOT_ID = 'root';
 /** The page state that the form templates read. */
 export interface PageFormContext {
   isSubmitting: boolean;
+  /** False until every required field has a value. */
+  canSubmit: boolean;
 }
 
 /**
@@ -83,7 +91,13 @@ const FieldTemplate = ({
     return children;
   }
   // RJSF hides the label of a list and a JSON object, but they need their name above them.
-  const showLabel = displayLabel || schema.type === 'array' || isJsonObject;
+  // A list that is a whole group sets `label: false`: the group title names it, and each item
+  // keeps its own name. A checkbox draws its label on the control, so the row does not repeat it.
+  const labelOption = (uiSchema?.['ui:options'] as { label?: boolean } | undefined)?.label;
+  const showLabel =
+    labelOption !== false &&
+    uiSchema?.['ui:widget'] !== CheckboxWidget &&
+    (displayLabel || schema.type === 'array' || isJsonObject);
   // EUI help pattern: the description is the hint under the field, and `ui:help` is a tooltip
   // next to the label. A field without a label row (a checkbox) shows both under the field.
   const showHelpTip = showLabel && Boolean(rawHelp);
@@ -144,11 +158,13 @@ const ObjectFieldTemplate = ({
   if (fieldPathId.$id === ROOT_ID) {
     return fields;
   }
+  const hasHeading = Boolean(title) || (typeof description === 'string' && Boolean(description));
+  // The title sits outside the border, the same way a flyout section does.
   return (
-    <EuiPanel hasBorder paddingSize="m">
+    <div>
       {title && (
-        <EuiTitle size="xxs">
-          <h3>{title}</h3>
+        <EuiTitle size="xs">
+          <h2>{title}</h2>
         </EuiTitle>
       )}
       {typeof description === 'string' && description && (
@@ -156,9 +172,11 @@ const ObjectFieldTemplate = ({
           <p>{description}</p>
         </EuiText>
       )}
-      {(title || description) && <EuiSpacer size="s" />}
-      {fields}
-    </EuiPanel>
+      {hasHeading && <EuiSpacer size="s" />}
+      <EuiPanel hasShadow={false} hasBorder paddingSize="m">
+        {fields}
+      </EuiPanel>
+    </div>
   );
 };
 
@@ -291,6 +309,7 @@ const SubmitButton = ({
         <EuiButton
           type="submit"
           fill
+          isDisabled={!registry.formContext.canSubmit || registry.formContext.isSubmitting}
           isLoading={registry.formContext.isSubmitting}
           data-test-subj="workflowPageSubmit"
         >

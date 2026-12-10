@@ -187,6 +187,37 @@ describe('toFormUiSchema', () => {
     expect(ui.email['ui:widget']).toBe(HiddenWidget);
   });
 
+  it('hides the label of a list that is the only field in a titled group', () => {
+    const ui = toFormUiSchema(
+      {
+        type: 'object',
+        properties: {
+          tags: {
+            type: 'object',
+            title: 'Tags',
+            properties: {
+              tags: { type: 'array', title: 'Tag', items: { type: 'string' } },
+            },
+          },
+          picks: {
+            type: 'object',
+            title: 'Picks',
+            properties: {
+              interests: {
+                type: 'array',
+                title: 'Interests',
+                items: { type: 'string', enum: ['a', 'b'] },
+              },
+            },
+          },
+        },
+      } as PageInputs,
+      undefined
+    );
+    expect(ui.tags.tags['ui:options']).toEqual({ label: false });
+    expect(ui.picks.interests['ui:options']?.label).not.toBe(false);
+  });
+
   it('keeps only declared fields in ui:order and adds the rest wildcard', () => {
     const ui = toFormUiSchema(inputs, { 'ui:order': ['reason', 'kind', 'name'] } as PageUi);
     expect(ui['ui:order']).toEqual(['kind', 'name', '*']);

@@ -108,13 +108,15 @@ describe('PageApp', () => {
     expect(screen.queryByText(/could not find|unable to/i)).toBeNull();
   });
 
-  it('shows field errors from the shared validator and posts nothing', async () => {
+  it('keeps submit disabled until the required fields are filled', async () => {
     const http = setup();
     await screen.findByRole('heading', { name: 'Report a bug' });
 
-    await userEvent.click(screen.getByTestId('workflowPageSubmit'));
+    expect(screen.getByTestId('workflowPageSubmit')).toBeDisabled();
 
-    expect(await screen.findByText('This field is required')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/Summary/), 'Login fails');
+
+    expect(screen.getByTestId('workflowPageSubmit')).toBeEnabled();
     expect(http.post).not.toHaveBeenCalled();
   });
 

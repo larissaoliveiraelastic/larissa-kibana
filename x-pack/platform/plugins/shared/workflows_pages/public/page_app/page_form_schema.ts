@@ -222,9 +222,21 @@ const withFieldWidgets = (field: JSONSchema7, fieldUi: UiSchema): UiSchema => {
   }
   if (field.type === 'object' && properties && hasFields) {
     const nested: UiSchema = { ...fieldUi };
-    for (const [name, child] of Object.entries(properties)) {
-      if (isSchemaObject(child)) {
-        nested[name] = withFieldWidgets(child, (fieldUi[name] ?? {}) as UiSchema);
+    const named = Object.entries(properties).filter((entry): entry is [string, JSONSchema7] =>
+      isSchemaObject(entry[1])
+    );
+    for (const [name, child] of named) {
+      nested[name] = withFieldWidgets(child, (fieldUi[name] ?? {}) as UiSchema);
+    }
+    // The group title already names a list that fills the group. Each item keeps its own name.
+    if (field.title && named.length === 1) {
+      const [onlyName, onlyField] = named[0];
+      if (onlyField.type === 'array' && !isChoiceList(onlyField)) {
+        const childUi = nested[onlyName] as UiSchema;
+        nested[onlyName] = {
+          ...childUi,
+          'ui:options': { ...(childUi['ui:options'] as object | undefined), label: false },
+        };
       }
     }
     return nested;
