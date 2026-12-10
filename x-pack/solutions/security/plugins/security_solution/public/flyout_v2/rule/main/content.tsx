@@ -5,11 +5,12 @@
  * 2.0.
  */
 
+import type { ReactNode } from 'react';
 import React, { memo, useMemo } from 'react';
-import { EuiHorizontalRule, EuiSpacer, EuiText } from '@elastic/eui';
+import { EuiSpacer, EuiText } from '@elastic/eui';
 import { css } from '@emotion/css';
 import { FormattedMessage } from '@kbn/i18n-react';
-import { ExpandableSection } from '../../shared/components/expandable_section';
+import { FlyoutAccordion } from '@kbn/flyout-sections';
 import { RuleAboutSection } from '../../../detection_engine/rule_management/components/rule_details/rule_about_section';
 import { RuleScheduleSection } from '../../../detection_engine/rule_management/components/rule_details/rule_schedule_section';
 import { RuleDefinitionSection } from '../../../detection_engine/rule_management/components/rule_details/rule_definition_section';
@@ -43,6 +44,30 @@ export interface ContentProps {
   rule: RuleResponse;
 }
 
+const Section = ({
+  id,
+  title,
+  headerTestId,
+  contentTestId,
+  initialIsOpen = false,
+  children,
+}: {
+  id: string;
+  title: ReactNode;
+  headerTestId: string;
+  contentTestId: string;
+  initialIsOpen?: boolean;
+  children: ReactNode;
+}) => (
+  <FlyoutAccordion
+    id={id}
+    initialIsOpen={initialIsOpen}
+    title={<span data-test-subj={headerTestId}>{title}</span>}
+  >
+    <div data-test-subj={contentTestId}>{children}</div>
+  </FlyoutAccordion>
+);
+
 export const Content = memo(({ rule }: ContentProps) => {
   const { ruleActionsData } = useMemo(
     () => (rule != null ? getStepsData({ rule, detailsView: true }) : { ruleActionsData: null }),
@@ -64,15 +89,17 @@ export const Content = memo(({ rule }: ContentProps) => {
 
   return (
     <>
-      <ExpandableSection
+      <Section
+        id={RULE_DETAILS_ABOUT_TEST_ID}
+        headerTestId={`${RULE_DETAILS_ABOUT_TEST_ID}Header`}
+        contentTestId={`${RULE_DETAILS_ABOUT_TEST_ID}Content`}
+        initialIsOpen
         title={
           <FormattedMessage
             id="xpack.securitySolution.flyout.ruleDetails.aboutLabel"
             defaultMessage="About"
           />
         }
-        expanded
-        data-test-subj={RULE_DETAILS_ABOUT_TEST_ID}
       >
         <EuiText size="s">{rule.description}</EuiText>
         <EuiSpacer size="s" />
@@ -84,17 +111,17 @@ export const Content = memo(({ rule }: ContentProps) => {
           rowGutterSize="s"
           className={panelViewStyle}
         />
-      </ExpandableSection>
-      <EuiHorizontalRule margin="m" />
-      <ExpandableSection
+      </Section>
+      <Section
+        id={RULE_DETAILS_DEFINITION_TEST_ID}
+        headerTestId={`${RULE_DETAILS_DEFINITION_TEST_ID}Header`}
+        contentTestId={`${RULE_DETAILS_DEFINITION_TEST_ID}Content`}
         title={
           <FormattedMessage
             id="xpack.securitySolution.flyout.ruleDetails.definitionLabel"
             defaultMessage="Definition"
           />
         }
-        expanded={false}
-        data-test-subj={RULE_DETAILS_DEFINITION_TEST_ID}
       >
         <RuleDefinitionSection
           rule={rule}
@@ -102,34 +129,34 @@ export const Content = memo(({ rule }: ContentProps) => {
           rowGutterSize="s"
           className={panelViewStyle}
         />
-      </ExpandableSection>
-      <EuiHorizontalRule margin="m" />
-      <ExpandableSection
+      </Section>
+      <Section
+        id={RULE_DETAILS_SCHEDULE_TEST_ID}
+        headerTestId={`${RULE_DETAILS_SCHEDULE_TEST_ID}Header`}
+        contentTestId={`${RULE_DETAILS_SCHEDULE_TEST_ID}Content`}
         title={
           <FormattedMessage
             id="xpack.securitySolution.flyout.ruleDetails.scheduleLabel"
             defaultMessage="Schedule"
           />
         }
-        expanded={false}
-        data-test-subj={RULE_DETAILS_SCHEDULE_TEST_ID}
       >
         <RuleScheduleSection rule={rule} type="row" rowGutterSize="s" className={panelViewStyle} />
-      </ExpandableSection>
-      <EuiHorizontalRule margin="m" />
+      </Section>
       {hasActions && ruleActionsData != null && (
-        <ExpandableSection
+        <Section
+          id={RULE_DETAILS_ACTIONS_TEST_ID}
+          headerTestId={`${RULE_DETAILS_ACTIONS_TEST_ID}Header`}
+          contentTestId={`${RULE_DETAILS_ACTIONS_TEST_ID}Content`}
           title={
             <FormattedMessage
               id="xpack.securitySolution.flyout.ruleDetails.actionsLabel"
               defaultMessage="Actions"
             />
           }
-          expanded={false}
-          data-test-subj={RULE_DETAILS_ACTIONS_TEST_ID}
         >
           <StepRuleActionsReadOnly addPadding={false} defaultValues={ruleActionsData} />
-        </ExpandableSection>
+        </Section>
       )}
     </>
   );

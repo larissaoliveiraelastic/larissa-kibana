@@ -42,7 +42,7 @@ jest.mock('../shared/hooks/use_default_flyout_properties', () => ({
   useDefaultDocumentFlyoutProperties: jest.fn(() => ({ size: 's' })),
 }));
 
-const mockOpenSystemFlyout = jest.fn();
+const mockOpenFlyoutTemplate = jest.fn();
 const mockReportEvent = jest.fn();
 const indicator = {
   _id: 'ioc-1',
@@ -53,10 +53,10 @@ describe('useIocFlyoutApi', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     useHistoryMock.mockReturnValue({});
-    mockOpenSystemFlyout.mockReturnValue({ onClose: Promise.resolve(), close: jest.fn() });
+    mockOpenFlyoutTemplate.mockReturnValue({ onClose: Promise.resolve(), close: jest.fn() });
     (useKibana as jest.Mock).mockReturnValue({
       services: {
-        overlays: { openSystemFlyout: mockOpenSystemFlyout },
+        overlays: { openFlyoutTemplate: mockOpenFlyoutTemplate },
         storage: { get: jest.fn(), set: jest.fn(), remove: jest.fn() },
         telemetry: { reportEvent: mockReportEvent },
       },
@@ -64,14 +64,15 @@ describe('useIocFlyoutApi', () => {
     (useIsInSecurityApp as jest.Mock).mockReturnValue(true);
   });
 
-  it('openIocFlyout opens a system flyout as a new session with the document properties', () => {
+  it('openIocFlyout opens a FlyoutTemplate as a new session with the document properties', () => {
     const { result } = renderHook(() => useIocFlyoutApi());
     result.current.openIocFlyout({ indicator });
 
+    mockOpenFlyoutTemplate.mock.calls[0][1]({ onClose: jest.fn() });
     expect(flyoutProviders).toHaveBeenCalledTimes(1);
-    expect(mockOpenSystemFlyout).toHaveBeenCalledWith(
-      'FLYOUT_CONTENT',
-      expect.objectContaining({ size: 's', session: 'start', historyKey: documentFlyoutHistoryKey })
+    expect(mockOpenFlyoutTemplate).toHaveBeenCalledWith(
+      expect.objectContaining({ size: 's', session: 'start', historyKey: documentFlyoutHistoryKey }),
+      expect.any(Function)
     );
     expect(mockReportEvent).toHaveBeenCalledWith(FlyoutV2EventTypes.FlyoutOpened, {
       surface: FLYOUT_SURFACE.FLYOUT,
@@ -95,18 +96,19 @@ describe('useIocFlyoutApi', () => {
     });
   });
 
-  it('openIocFlyoutAsChild opens a system flyout that inherits the current session', () => {
+  it('openIocFlyoutAsChild opens a FlyoutTemplate that inherits the current session', () => {
     const { result } = renderHook(() => useIocFlyoutApi());
     result.current.openIocFlyoutAsChild({ indicator });
 
+    mockOpenFlyoutTemplate.mock.calls[0][1]({ onClose: jest.fn() });
     expect(flyoutProviders).toHaveBeenCalledTimes(1);
-    expect(mockOpenSystemFlyout).toHaveBeenCalledWith(
-      'FLYOUT_CONTENT',
+    expect(mockOpenFlyoutTemplate).toHaveBeenCalledWith(
       expect.objectContaining({
         size: 's',
         session: 'inherit',
         historyKey: documentFlyoutHistoryKey,
-      })
+      }),
+      expect.any(Function)
     );
     expect(mockReportEvent).toHaveBeenCalledWith(FlyoutV2EventTypes.FlyoutOpened, {
       surface: FLYOUT_SURFACE.FLYOUT,
@@ -122,7 +124,7 @@ describe('useIocFlyoutApi', () => {
     const { result } = renderHook(() => useIocFlyoutApi());
     result.current.openIocFlyout({ indicator });
 
-    expect(mockOpenSystemFlyout.mock.calls[0][1].historyKey).toBe(DOC_VIEWER_FLYOUT_HISTORY_KEY);
+    expect(mockOpenFlyoutTemplate.mock.calls[0][0].historyKey).toBe(DOC_VIEWER_FLYOUT_HISTORY_KEY);
   });
 
   it("persists the indicator's `_index` in the flyoutV2 URL descriptor so it can be restored", () => {

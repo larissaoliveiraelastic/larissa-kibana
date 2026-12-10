@@ -6,17 +6,9 @@
  */
 
 import React from 'react';
-import {
-  EuiAccordion,
-  EuiFlexGroup,
-  EuiFlexItem,
-  EuiPanel,
-  EuiSpacer,
-  EuiText,
-  useGeneratedHtmlId,
-} from '@elastic/eui';
+import { EuiFlexGroup, EuiFlexItem, EuiSpacer, EuiText } from '@elastic/eui';
 import * as i18n from '../../translations';
-import { AccordionButtonContent, FieldLabel, SectionSeparator, Tooltip } from '../shared';
+import { ExecutionSection, FieldLabel, SectionSeparator, Tooltip } from '../shared';
 
 interface IndicesSectionProps {
   matchedIndicesCount: number | null;
@@ -26,54 +18,40 @@ interface IndicesSectionProps {
 export const IndicesSection: React.FC<IndicesSectionProps> = ({
   matchedIndicesCount,
   frozenIndicesQueriedCount,
-}) => {
-  const accordionId = useGeneratedHtmlId({ prefix: 'indices' });
-
-  return (
-    <EuiAccordion
-      id={accordionId}
-      buttonContent={
-        <AccordionButtonContent
-          tooltip={
-            <Tooltip
-              items={[
-                {
-                  title: i18n.FLYOUT_MATCHED_INDICES,
-                  description: i18n.FLYOUT_TOOLTIP_MATCHED_INDICES,
-                },
-                {
-                  title: i18n.FLYOUT_FROZEN_INDICES_QUERIED,
-                  description: i18n.FLYOUT_TOOLTIP_FROZEN_INDICES_QUERIED,
-                },
-              ]}
-            />
-          }
-        >
-          {i18n.FLYOUT_ACCORDION_INDICES}
-        </AccordionButtonContent>
-      }
-      initialIsOpen
-    >
-      <EuiSpacer size="s" />
-      <EuiPanel hasBorder paddingSize="m">
-        <EuiFlexGroup>
-          <EuiFlexItem>
-            <FieldLabel label={i18n.FLYOUT_MATCHED_INDICES} />
-            <EuiSpacer size="xs" />
-            <EuiText size="s" data-test-subj="executionDetailsFlyoutMatchedIndices">
-              {matchedIndicesCount ?? '—'}
-            </EuiText>
-          </EuiFlexItem>
-          <SectionSeparator />
-          <EuiFlexItem>
-            <FieldLabel label={i18n.FLYOUT_FROZEN_INDICES_QUERIED} />
-            <EuiSpacer size="xs" />
-            <EuiText size="s" data-test-subj="executionDetailsFlyoutFrozenIndices">
-              {frozenIndicesQueriedCount ?? '—'}
-            </EuiText>
-          </EuiFlexItem>
-        </EuiFlexGroup>
-      </EuiPanel>
-    </EuiAccordion>
-  );
-};
+}) => (
+  <ExecutionSection
+    title={i18n.FLYOUT_ACCORDION_INDICES}
+    tooltip={
+      <Tooltip
+        items={[
+          {
+            title: i18n.FLYOUT_MATCHED_INDICES,
+            description: i18n.FLYOUT_TOOLTIP_MATCHED_INDICES,
+          },
+          {
+            title: i18n.FLYOUT_FROZEN_INDICES_QUERIED,
+            description: i18n.FLYOUT_TOOLTIP_FROZEN_INDICES_QUERIED,
+          },
+        ]}
+      />
+    }
+  >
+    <EuiFlexGroup>
+      <EuiFlexItem>
+        <FieldLabel label={i18n.FLYOUT_MATCHED_INDICES} />
+        <EuiSpacer size="xs" />
+        <EuiText size="s" data-test-subj="executionDetailsFlyoutMatchedIndices">
+          {matchedIndicesCount ?? '—'}
+        </EuiText>
+      </EuiFlexItem>
+      <SectionSeparator />
+      <EuiFlexItem>
+        <FieldLabel label={i18n.FLYOUT_FROZEN_INDICES_QUERIED} />
+        <EuiSpacer size="xs" />
+        <EuiText size="s" data-test-subj="executionDetailsFlyoutFrozenIndices">
+          {frozenIndicesQueriedCount ?? '—'}
+        </EuiText>
+      </EuiFlexItem>
+    </EuiFlexGroup>
+  </ExecutionSection>
+);

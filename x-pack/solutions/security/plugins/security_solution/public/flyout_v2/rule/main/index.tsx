@@ -7,7 +7,7 @@
 
 import type { FC } from 'react';
 import React, { memo } from 'react';
-import { EuiFlyoutFooter, EuiFlyoutHeader, EuiFlyoutBody } from '@elastic/eui';
+import { EuiFlyoutHeader, EuiFlyoutBody, EuiFlyoutFooter } from '@elastic/eui';
 import { useRuleDetails } from './hooks/use_rule_details';
 import { Header } from './header';
 import { Content } from './content';

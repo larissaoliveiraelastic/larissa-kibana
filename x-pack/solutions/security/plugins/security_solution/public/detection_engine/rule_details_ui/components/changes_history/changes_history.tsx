@@ -6,19 +6,8 @@
  */
 
 import React, { memo, useCallback, useMemo, useState } from 'react';
-import {
-  EuiButtonIcon,
-  EuiEmptyPrompt,
-  EuiFlexGroup,
-  EuiFlexItem,
-  EuiFlyout,
-  EuiFlyoutBody,
-  EuiFlyoutHeader,
-  EuiImage,
-  EuiTitle,
-  EuiToolTip,
-  useEuiTheme,
-} from '@elastic/eui';
+import { EuiEmptyPrompt, EuiImage, useEuiTheme } from '@elastic/eui';
+import { FlyoutTemplate } from '@kbn/flyout-template';
 import { css } from '@emotion/react';
 import type { RuleObjectId } from '../../../../../common/api/detection_engine';
 import noChangeHistoryImg from './images/no_change_history.png';
@@ -29,7 +18,9 @@ import { APP_UI_ID } from '../../../../../common/constants';
 import { getRuleDetailsTabUrl } from '../../../../common/components/link_to/redirect_to_detection_engine';
 import type { RuleHistoryItem } from '../../../../../common/api/detection_engine/rule_management';
 import { useRule } from '../../../rule_management/logic';
+import { PreferenceFormattedDate } from '../../../../common/components/formatted_date';
 import { RuleChangesHistoryTimeline } from '../changes_history_timeline';
+import { DATE_DISPLAY_FORMAT } from '../changes_history_timeline/constants';
 import { useInfiniteChangeHistory } from '../../../rule_management/api/hooks/use_infinite_change_history';
 import { RuleDetailTabs } from '../../pages/rule_details/use_rule_details_tabs';
 import { RuleChangesDiff } from '../changes_diff/changes_diff';
@@ -136,22 +127,18 @@ export const RuleChangesHistory = memo(function RuleChangesHistory({
         min-height: 0;
         overflow-y: auto;
       `,
-      sidebarHeaderCss: css`
-        padding: ${euiTheme.size.m};
-      `,
-      flyoutBodyCss: css`
-        & .euiFlyoutBody__overflowContent {
-          height: 100%;
-          display: flex;
-          flex-direction: column;
-        }
-      `,
       flyoutCss: css`
         top: calc(var(--euiFixedHeadersOffset, 0) + ${euiTheme.size.base});
         bottom: ${euiTheme.size.base};
         height: auto;
         border-top-left-radius: ${euiTheme.border.radius.medium};
         border-bottom-left-radius: ${euiTheme.border.radius.medium};
+
+        .euiFlyoutBody__overflowContent {
+          height: 100%;
+          display: flex;
+          flex-direction: column;
+        }
       `,
     }),
     [euiTheme]
@@ -187,56 +174,43 @@ export const RuleChangesHistory = memo(function RuleChangesHistory({
           onRestoreAnyway={handleConflictRestoreAnyway}
         />
       )}
-      <EuiFlyout
+      <FlyoutTemplate
         type="push"
         size={`${SIDEBAR_WIDTH}px`}
         ownFocus={false}
         onClose={handleClose}
-        hideCloseButton
         pushMinBreakpoint="xs"
-        paddingSize="none"
-        aria-labelledby="ruleChangesHistorySidebarTitle"
+        session="never"
+        aria-label={i18n.VERSION_HISTORY_TITLE}
         data-test-subj="ruleChangesHistorySidebar"
         css={styles.flyoutCss}
       >
-        <EuiFlyoutHeader hasBorder>
-          <EuiFlexGroup
-            alignItems="center"
-            gutterSize="s"
-            responsive={false}
-            css={styles.sidebarHeaderCss}
-          >
-            <EuiFlexItem>
-              <EuiTitle size="xs">
-                <h2 id="ruleChangesHistorySidebarTitle">{i18n.VERSION_HISTORY_TITLE}</h2>
-              </EuiTitle>
-            </EuiFlexItem>
-            <EuiFlexItem grow={false}>
-              <EuiToolTip content={i18n.CLOSE_VERSION_HISTORY} disableScreenReaderOutput>
-                <EuiButtonIcon
-                  iconType="cross"
-                  aria-label={i18n.CLOSE_VERSION_HISTORY}
-                  onClick={handleClose}
-                  data-test-subj="ruleChangesHistoryClose"
+        <FlyoutTemplate.Header
+          title={i18n.VERSION_HISTORY_TITLE}
+          description={
+            changeHistoryStartedAt ? (
+              <span data-test-subj="ruleChangeHistoryTrackingStarted">
+                <PreferenceFormattedDate
+                  value={changeHistoryStartedAt}
+                  dateFormat={DATE_DISPLAY_FORMAT}
                 />
-              </EuiToolTip>
-            </EuiFlexItem>
-          </EuiFlexGroup>
-        </EuiFlyoutHeader>
-        <EuiFlyoutBody css={styles.flyoutBodyCss}>
+              </span>
+            ) : undefined
+          }
+        />
+        <FlyoutTemplate.Body>
           <RuleChangesHistoryTimeline
             key={ruleId}
             items={items}
             selectedItem={selectedItem}
             isLoading={isLoading || isFetching || isRuleLoading}
-            startedAt={changeHistoryStartedAt}
             onLoadMore={handleNextPageLoading}
             onSelectItem={handleSelectItem}
             onRestore={restoreFromHistory}
             restoringItemId={restoringItemId}
           />
-        </EuiFlyoutBody>
-      </EuiFlyout>
+        </FlyoutTemplate.Body>
+      </FlyoutTemplate>
       <div css={styles.mainCss}>
         <div css={styles.diffCss}>
           <RuleChangesDiff item={selectedItem} isLoading={isLoading} />

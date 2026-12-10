@@ -34,6 +34,8 @@ interface ExceptionItemCommentsProps {
   newCommentOnChange: (value: string) => void;
   setCommentError: (errorExists: boolean) => void;
   isDisabled?: boolean;
+  /* Parent supplies the FlyoutTemplate accordion, so this renders only the fields. */
+  embedded?: boolean;
 }
 
 export const ExceptionItemComments = memo(function ExceptionItemComments({
@@ -44,6 +46,7 @@ export const ExceptionItemComments = memo(function ExceptionItemComments({
   newCommentOnChange,
   setCommentError,
   isDisabled = false,
+  embedded = false,
 }: ExceptionItemCommentsProps) {
   const [errorExists, setErrorExists] = useState(false);
   const [shouldShowComments, setShouldShowComments] = useState(false);
@@ -111,6 +114,46 @@ export const ExceptionItemComments = memo(function ExceptionItemComments({
       return [];
     }
   }, [exceptionItemComments]);
+  const commentFields = (
+    <>
+      <EuiCommentList comments={formattedComments} />
+      <EuiSpacer />
+      <EuiFlexGroup gutterSize={'none'}>
+        <EuiFlexItem grow={false}>
+          <EuiAvatar
+            className={avatarStyles}
+            name={avatarName}
+            size="l"
+            data-test-subj="exceptionItemCommentAvatar"
+          />
+        </EuiFlexItem>
+        <EuiFlexItem grow={1}>
+          <EuiFormRow
+            fullWidth
+            error={i18n.COMMENT_MAX_LENGTH_ERROR(MAX_COMMENT_LENGTH)}
+            isInvalid={errorExists}
+            isDisabled={isDisabled}
+          >
+            <EuiTextArea
+              isInvalid={errorExists}
+              placeholder={i18n.ADD_COMMENT_PLACEHOLDER}
+              aria-label="Comment Input"
+              value={newCommentValue}
+              onChange={handleOnChange}
+              fullWidth={true}
+              disabled={isDisabled}
+              data-test-subj="newExceptionItemCommentTextArea"
+            />
+          </EuiFormRow>
+        </EuiFlexItem>
+      </EuiFlexGroup>
+    </>
+  );
+
+  if (embedded) {
+    return commentFields;
+  }
+
   return (
     <div>
       <EuiAccordion
@@ -121,37 +164,7 @@ export const ExceptionItemComments = memo(function ExceptionItemComments({
         data-test-subj="exceptionItemCommentsAccordion"
         onToggle={(isOpen) => handleTriggerOnClick(isOpen)}
       >
-        <EuiCommentList comments={formattedComments} />
-        <EuiSpacer />
-        <EuiFlexGroup gutterSize={'none'}>
-          <EuiFlexItem grow={false}>
-            <EuiAvatar
-              className={avatarStyles}
-              name={avatarName}
-              size="l"
-              data-test-subj="exceptionItemCommentAvatar"
-            />
-          </EuiFlexItem>
-          <EuiFlexItem grow={1}>
-            <EuiFormRow
-              fullWidth
-              error={i18n.COMMENT_MAX_LENGTH_ERROR(MAX_COMMENT_LENGTH)}
-              isInvalid={errorExists}
-              isDisabled={isDisabled}
-            >
-              <EuiTextArea
-                isInvalid={errorExists}
-                placeholder={i18n.ADD_COMMENT_PLACEHOLDER}
-                aria-label="Comment Input"
-                value={newCommentValue}
-                onChange={handleOnChange}
-                fullWidth={true}
-                disabled={isDisabled}
-                data-test-subj="newExceptionItemCommentTextArea"
-              />
-            </EuiFormRow>
-          </EuiFlexItem>
-        </EuiFlexGroup>
+        {commentFields}
       </EuiAccordion>
     </div>
   );

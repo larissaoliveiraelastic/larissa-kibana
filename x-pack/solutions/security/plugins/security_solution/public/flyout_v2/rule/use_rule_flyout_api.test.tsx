@@ -37,17 +37,17 @@ jest.mock('../shared/hooks/use_default_flyout_properties', () => ({
   useDefaultDocumentFlyoutProperties: jest.fn(() => ({ size: 's' })),
 }));
 
-const mockOpenSystemFlyout = jest.fn();
+const mockOpenFlyoutTemplate = jest.fn();
 const mockReportEvent = jest.fn();
 const ruleId = 'rule-1';
 
 describe('useRuleFlyoutApi', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockOpenSystemFlyout.mockReturnValue({ onClose: Promise.resolve(), close: jest.fn() });
+    mockOpenFlyoutTemplate.mockReturnValue({ onClose: Promise.resolve(), close: jest.fn() });
     (useKibana as jest.Mock).mockReturnValue({
       services: {
-        overlays: { openSystemFlyout: mockOpenSystemFlyout },
+        overlays: { openFlyoutTemplate: mockOpenFlyoutTemplate },
         storage: { get: jest.fn(), set: jest.fn(), remove: jest.fn() },
         telemetry: { reportEvent: mockReportEvent },
       },
@@ -55,14 +55,20 @@ describe('useRuleFlyoutApi', () => {
     (useIsInSecurityApp as jest.Mock).mockReturnValue(true);
   });
 
-  it('openRuleFlyout opens a system flyout, defaulting to a new session', () => {
+  it('openRuleFlyout opens a FlyoutTemplate, defaulting to a new session', () => {
     const { result } = renderHook(() => useRuleFlyoutApi());
     result.current.openRuleFlyout({ ruleId });
 
+    const content = mockOpenFlyoutTemplate.mock.calls[0][1];
+    content({ onClose: jest.fn() });
     expect(flyoutProviders).toHaveBeenCalledTimes(1);
-    expect(mockOpenSystemFlyout).toHaveBeenCalledWith(
-      'FLYOUT_CONTENT',
-      expect.objectContaining({ size: 's', session: 'start', historyKey: documentFlyoutHistoryKey })
+    expect(mockOpenFlyoutTemplate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        size: 's',
+        session: 'start',
+        historyKey: documentFlyoutHistoryKey,
+      }),
+      expect.any(Function)
     );
     expect(mockReportEvent).toHaveBeenCalledWith(FlyoutV2EventTypes.FlyoutOpened, {
       surface: FLYOUT_SURFACE.FLYOUT,
@@ -86,18 +92,19 @@ describe('useRuleFlyoutApi', () => {
     });
   });
 
-  it('openRuleFlyoutAsChild opens a system flyout that inherits the current session', () => {
+  it('openRuleFlyoutAsChild opens a FlyoutTemplate that inherits the current session', () => {
     const { result } = renderHook(() => useRuleFlyoutApi());
     result.current.openRuleFlyoutAsChild({ ruleId });
 
+    mockOpenFlyoutTemplate.mock.calls[0][1]({ onClose: jest.fn() });
     expect(flyoutProviders).toHaveBeenCalledTimes(1);
-    expect(mockOpenSystemFlyout).toHaveBeenCalledWith(
-      'FLYOUT_CONTENT',
+    expect(mockOpenFlyoutTemplate).toHaveBeenCalledWith(
       expect.objectContaining({
         size: 's',
         session: 'inherit',
         historyKey: documentFlyoutHistoryKey,
-      })
+      }),
+      expect.any(Function)
     );
     expect(mockReportEvent).toHaveBeenCalledWith(FlyoutV2EventTypes.FlyoutOpened, {
       surface: FLYOUT_SURFACE.FLYOUT,
@@ -113,6 +120,6 @@ describe('useRuleFlyoutApi', () => {
     const { result } = renderHook(() => useRuleFlyoutApi());
     result.current.openRuleFlyout({ ruleId });
 
-    expect(mockOpenSystemFlyout.mock.calls[0][1].historyKey).toBe(DOC_VIEWER_FLYOUT_HISTORY_KEY);
+    expect(mockOpenFlyoutTemplate.mock.calls[0][0].historyKey).toBe(DOC_VIEWER_FLYOUT_HISTORY_KEY);
   });
 });

@@ -16,6 +16,7 @@ import {
   EuiToolTip,
 } from '@elastic/eui';
 import { i18n } from '@kbn/i18n';
+import type { EuiFlyoutMenuAction } from '@elastic/eui';
 import type { SystemFlyoutType } from '@kbn/core-overlays-browser';
 import { useFlyoutPushVsOverlay } from '../hooks/use_flyout_push_vs_overlay';
 import { useFlyoutSize } from '../hooks/use_flyout_width';
@@ -70,6 +71,18 @@ const FLYOUT_SIZE_RESET_BUTTON = i18n.translate(
   { defaultMessage: 'Reset size' }
 );
 
+/** Gear for the template menu bar. The popover opens from inside the flyout. */
+export const flyoutSettingsMenuAction = (): EuiFlyoutMenuAction => ({
+  iconType: 'gear',
+  'aria-label': SETTINGS_MENU_BUTTON_ARIA_LABEL,
+  toolTipContent: SETTINGS_MENU_BUTTON_TOOLTIP,
+  'data-test-subj': FLYOUT_HEADER_SETTINGS_BUTTON_TEST_ID,
+  onClick: (event) => {
+    event.preventDefault();
+    document.dispatchEvent(new CustomEvent('securitySolutionFlyoutSettingsToggle'));
+  },
+});
+
 const OPTIONS = [
   {
     id: 'overlay',
@@ -85,19 +98,10 @@ const OPTIONS = [
   },
 ];
 
-/**
- * Gear button + popover that lets the user switch the flyout between `overlay`
- * and `push` mode. Rendered in the flyout header (Security Solution only).
- * The choice applies to the open flyout immediately and is remembered for the
- * next open.
- */
-export const SettingsMenu = memo(() => {
+/** Overlay, push, and reset size. Shared by the header gear and the menu-bar gear. */
+export const SettingsMenuPanel = memo(({ onClose }: { onClose: () => void }) => {
   const { type, setType } = useFlyoutPushVsOverlay();
   const { hasCustomWidth, resetSize } = useFlyoutSize();
-  const [isPopoverOpen, setIsPopoverOpen] = useState(false);
-
-  const togglePopover = useCallback(() => setIsPopoverOpen((open) => !open), []);
-  const closePopover = useCallback(() => setIsPopoverOpen(false), []);
 
   const onFlyoutTypeChange = useCallback(
     (id: string) => {
@@ -108,31 +112,11 @@ export const SettingsMenu = memo(() => {
 
   const onResetSizeClick = useCallback(() => {
     resetSize();
-    closePopover();
-  }, [resetSize, closePopover]);
-
-  const button = (
-    <EuiToolTip content={SETTINGS_MENU_BUTTON_TOOLTIP}>
-      <EuiButtonIcon
-        aria-label={SETTINGS_MENU_BUTTON_ARIA_LABEL}
-        iconType="gear"
-        color="text"
-        onClick={togglePopover}
-        data-test-subj={FLYOUT_HEADER_SETTINGS_BUTTON_TEST_ID}
-      />
-    </EuiToolTip>
-  );
+    onClose();
+  }, [resetSize, onClose]);
 
   return (
-    <EuiPopover
-      aria-label={SETTINGS_MENU_TITLE}
-      button={button}
-      isOpen={isPopoverOpen}
-      closePopover={closePopover}
-      panelPaddingSize="s"
-      anchorPosition="downLeft"
-      data-test-subj={FLYOUT_HEADER_SETTINGS_MENU_TEST_ID}
-    >
+    <>
       <EuiTitle size="xxs" data-test-subj={FLYOUT_HEADER_FLYOUT_TYPE_TITLE_TEST_ID}>
         <h3>{FLYOUT_TYPE_TITLE}</h3>
       </EuiTitle>
@@ -158,6 +142,47 @@ export const SettingsMenu = memo(() => {
       >
         {FLYOUT_SIZE_RESET_BUTTON}
       </EuiButtonEmpty>
+    </>
+  );
+});
+
+SettingsMenuPanel.displayName = 'SettingsMenuPanel';
+
+/**
+ * Gear button + popover that lets the user switch the flyout between `overlay`
+ * and `push` mode. Rendered in the flyout header (Security Solution only).
+ * The choice applies to the open flyout immediately and is remembered for the
+ * next open.
+ */
+export const SettingsMenu = memo(() => {
+  const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+
+  const togglePopover = useCallback(() => setIsPopoverOpen((open) => !open), []);
+  const closePopover = useCallback(() => setIsPopoverOpen(false), []);
+
+  const button = (
+    <EuiToolTip content={SETTINGS_MENU_BUTTON_TOOLTIP}>
+      <EuiButtonIcon
+        aria-label={SETTINGS_MENU_BUTTON_ARIA_LABEL}
+        iconType="gear"
+        color="text"
+        onClick={togglePopover}
+        data-test-subj={FLYOUT_HEADER_SETTINGS_BUTTON_TEST_ID}
+      />
+    </EuiToolTip>
+  );
+
+  return (
+    <EuiPopover
+      aria-label={SETTINGS_MENU_TITLE}
+      button={button}
+      isOpen={isPopoverOpen}
+      closePopover={closePopover}
+      panelPaddingSize="s"
+      anchorPosition="downLeft"
+      data-test-subj={FLYOUT_HEADER_SETTINGS_MENU_TEST_ID}
+    >
+      <SettingsMenuPanel onClose={closePopover} />
     </EuiPopover>
   );
 });

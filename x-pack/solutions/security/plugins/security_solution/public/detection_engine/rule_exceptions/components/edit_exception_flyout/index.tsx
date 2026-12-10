@@ -7,16 +7,8 @@
 
 import { isEmpty } from 'lodash/fp';
 import React, { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
-import styled from '@emotion/styled';
-import {
-  EuiHorizontalRule,
-  EuiFlyoutBody,
-  EuiTitle,
-  EuiFlexGroup,
-  EuiFlyout,
-  EuiSkeletonText,
-  useGeneratedHtmlId,
-} from '@elastic/eui';
+import { EuiFlexGroup, EuiSkeletonText } from '@elastic/eui';
+import { FlyoutTemplate } from '@kbn/flyout-template';
 
 import type {
   ExceptionListItemSchema,
@@ -71,12 +63,16 @@ import { useEditExceptionItems } from './use_edit_exception';
 import * as i18n from './translations';
 import { RULE_EXCEPTION, ENDPOINT_EXCEPTION } from '../../utils/translations';
 import { ExceptionsExpireTime } from '../flyout_components/expire_time';
+import { RULE_EXCEPTION_CONDITIONS } from '../flyout_components/item_conditions/translations';
+import { RULE_EXCEPTION_NAME_LABEL } from '../flyout_components/item_meta_form/translations';
+import { EXCEPTION_EXPIRE_TIME_HEADER } from '../flyout_components/expire_time/translations';
+import { CLOSE_ALERTS_SECTION_TITLE } from '../flyout_components/alerts_actions/translations';
+import { LINKED_TO_LIST_TITLE } from '../flyout_components/linked_to_list/translations';
+import { LINKED_TO_RULE_TITLE } from '../flyout_components/linked_to_rule/translations';
 import {
   ArtifactConfirmModal,
   CONFIRM_WARNING_MODAL_LABELS,
 } from '../../../../management/components/artifact_list_page/components/artifact_confirm_modal';
-import { ExceptionFlyoutFooter } from '../flyout_components/footer';
-import { ExceptionFlyoutHeader } from '../flyout_components/header';
 import * as headerI18n from '../flyout_components/header/translations';
 import { useAlertsPrivileges } from '../../../../detections/containers/detection_engine/alerts/use_alerts_privileges';
 
@@ -89,16 +85,6 @@ interface EditExceptionFlyoutProps {
   onCancel: (arg: boolean) => void;
   onConfirm: (arg: boolean) => void;
 }
-
-const FlyoutBodySection = styled(EuiFlyoutBody)`
-  &.builder-section {
-    overflow-y: scroll;
-  }
-`;
-
-const SectionHeader = styled(EuiTitle)`
-  font-weight: ${({ theme }) => theme.euiTheme.font.weight.semiBold};
-`;
 
 const EditExceptionFlyoutComponent: React.FC<EditExceptionFlyoutProps> = ({
   list,
@@ -435,10 +421,6 @@ const EditExceptionFlyoutComponent: React.FC<EditExceptionFlyoutProps> = ({
     ]
   );
 
-  const exceptionFlyoutTitleId = useGeneratedHtmlId({
-    prefix: 'exceptionFlyoutTitle',
-  });
-
   const flyoutAriaLabel = useMemo(() => {
     return listType === ExceptionListTypeEnum.ENDPOINT
       ? headerI18n.EDIT_ENDPOINT_EXCEPTION_TITLE
@@ -465,122 +447,138 @@ const EditExceptionFlyoutComponent: React.FC<EditExceptionFlyoutProps> = ({
     );
   }, [listType, wildcardWarningExists, links, handleSubmitException, malformedMatchesFields]);
 
+  const submitButtonLabel =
+    listType === ExceptionListTypeEnum.ENDPOINT
+      ? headerI18n.EDIT_ENDPOINT_EXCEPTION_TITLE
+      : headerI18n.EDIT_EXCEPTION_TITLE;
+
   return (
-    <EuiFlyout
-      size="l"
-      onClose={handleCloseFlyout}
-      data-test-subj="editExceptionFlyout"
-      aria-label={flyoutAriaLabel}
-    >
-      <ExceptionFlyoutHeader
-        isEdit
-        listType={listType}
-        titleId={exceptionFlyoutTitleId}
-        dataTestSubjId={'exceptionFlyoutTitle'}
-      />
-      <FlyoutBodySection className="builder-section">
-        {isLoading && <EuiSkeletonText data-test-subj="loadingEditExceptionFlyout" lines={4} />}
-        <ExceptionsFlyoutMeta
-          exceptionItemName={exceptionItemName}
-          onChange={setExceptionItemMeta}
+    <>
+      <FlyoutTemplate
+        size="l"
+        resizable
+        onClose={handleCloseFlyout}
+        data-test-subj="editExceptionFlyout"
+        aria-label={flyoutAriaLabel}
+      >
+        <FlyoutTemplate.Header
+          title={flyoutAriaLabel}
+          description={rule?.name}
+          data-test-subj="exceptionFlyoutTitle"
         />
-        <EuiHorizontalRule />
-        <ExceptionsConditions
-          exceptionItemName={exceptionItemName}
-          allowLargeValueLists={allowLargeValueLists}
-          exceptionListItems={[itemToEdit]}
-          exceptionListType={listType}
-          indexPatterns={indexPatterns}
-          rules={rules}
-          selectedOs={selectedOs}
-          showOsTypeOptions={listType === ExceptionListTypeEnum.ENDPOINT}
-          isEdit
-          onExceptionItemAdd={setExceptionItemsToAdd}
-          onSetErrorExists={setConditionsValidationError}
-          getExtendedFields={getExtendedFields}
-        />
-        {(wildcardWarningExists ||
-          malformedMatchesValueExists ||
-          partialCodeSignatureWarningExists) && (
-          <EuiFlexGroup direction="column" gutterSize="s">
-            {wildcardWarningExists && <WildCardWithWrongOperatorCallout />}
-            {malformedMatchesValueExists && <MalformedMatchesValueCallout />}
-            {partialCodeSignatureWarningExists && <PartialCodeSignatureCallout />}
-          </EuiFlexGroup>
-        )}
-        {!openedFromListDetailPage && listType === ExceptionListTypeEnum.DETECTION && (
-          <>
-            <EuiHorizontalRule />
-            <ExceptionsLinkedToLists
-              isLoadingReferences={isLoadingReferences}
-              errorFetchingReferences={referenceFetchError}
-              listAndReferences={ruleReferences != null ? [ruleReferences[list.list_id]] : []}
+        <FlyoutTemplate.Body>
+          {isLoading && <EuiSkeletonText data-test-subj="loadingEditExceptionFlyout" lines={4} />}
+          <FlyoutTemplate.Body.Section title={RULE_EXCEPTION_NAME_LABEL}>
+            <ExceptionsFlyoutMeta
+              exceptionItemName={exceptionItemName}
+              onChange={setExceptionItemMeta}
+              hideLabel
             />
-          </>
-        )}
-        {!openedFromListDetailPage &&
-          listType === ExceptionListTypeEnum.RULE_DEFAULT &&
-          rule != null && (
-            <>
-              <EuiHorizontalRule />
-              <ExceptionsLinkedToRule rule={rule} />
-            </>
-          )}
-        <EuiHorizontalRule />
-        <ExceptionItemComments
-          accordionTitle={
-            <SectionHeader size="xs">
-              <h3>{i18n.COMMENTS_SECTION_TITLE(itemToEdit.comments.length ?? 0)}</h3>
-            </SectionHeader>
-          }
-          exceptionItemComments={itemToEdit.comments}
-          newCommentValue={newComment}
-          newCommentOnChange={setComment}
-          setCommentError={setCommentError}
-        />
-        {listType !== ExceptionListTypeEnum.ENDPOINT && (
-          <>
-            <EuiHorizontalRule />
-            <ExceptionsExpireTime
-              expireTime={expireTime}
-              setExpireTime={setExpireTime}
-              setExpireError={setExpireError}
-            />
-          </>
-        )}
-        {hasAlertsUpdate && showAlertCloseOptions && (
-          <>
-            <EuiHorizontalRule />
-            <ExceptionItemsFlyoutAlertsActions
+          </FlyoutTemplate.Body.Section>
+          <FlyoutTemplate.Body.Section title={RULE_EXCEPTION_CONDITIONS}>
+            <ExceptionsConditions
+              exceptionItemName={exceptionItemName}
+              allowLargeValueLists={allowLargeValueLists}
+              exceptionListItems={[itemToEdit]}
               exceptionListType={listType}
-              shouldBulkCloseAlert={bulkCloseAlerts}
-              disableBulkClose={disableBulkClose}
-              exceptionListItems={exceptionItems}
-              isSignalIndexLoading={isSignalIndexLoading}
-              signalIndexNames={signalIndexNames}
-              isSignalIndexPatternLoading={isSignalIndexPatternLoading}
-              signalIndexPatterns={signalIndexPatterns}
-              hasUntypedRuntimeFields={runtimeFieldsResolution.hasUntypedFields}
-              closeAlertsReason={closeAlertsReason}
-              onDisableBulkClose={setDisableBulkCloseAlerts}
-              onUpdateBulkCloseIndex={setBulkCloseIndex}
-              onBulkCloseCheckboxChange={setBulkCloseAlerts}
-              onCloseAlertsReasonChange={setCloseAlertsReason}
+              indexPatterns={indexPatterns}
+              rules={rules}
+              selectedOs={selectedOs}
+              showOsTypeOptions={listType === ExceptionListTypeEnum.ENDPOINT}
+              isEdit
+              hideTitle
+              onExceptionItemAdd={setExceptionItemsToAdd}
+              onSetErrorExists={setConditionsValidationError}
+              getExtendedFields={getExtendedFields}
             />
-          </>
-        )}
-      </FlyoutBodySection>
-      <ExceptionFlyoutFooter
-        isEdit
-        listType={listType}
-        isSubmitButtonDisabled={isSubmitButtonDisabled}
-        cancelButtonDataTestSubjId={'cancelExceptionEditButton'}
-        submitButtonDataTestSubjId={'editExceptionConfirmButton'}
-        handleOnSubmit={handleOnSubmit}
-        handleCloseFlyout={handleCloseFlyout}
-      />
+            {(wildcardWarningExists ||
+              malformedMatchesValueExists ||
+              partialCodeSignatureWarningExists) && (
+              <EuiFlexGroup direction="column" gutterSize="s">
+                {wildcardWarningExists && <WildCardWithWrongOperatorCallout />}
+                {malformedMatchesValueExists && <MalformedMatchesValueCallout />}
+                {partialCodeSignatureWarningExists && <PartialCodeSignatureCallout />}
+              </EuiFlexGroup>
+            )}
+          </FlyoutTemplate.Body.Section>
+          {!openedFromListDetailPage && listType === ExceptionListTypeEnum.DETECTION && (
+            <FlyoutTemplate.Body.Section title={LINKED_TO_LIST_TITLE}>
+              <ExceptionsLinkedToLists
+                isLoadingReferences={isLoadingReferences}
+                errorFetchingReferences={referenceFetchError}
+                listAndReferences={ruleReferences != null ? [ruleReferences[list.list_id]] : []}
+                hideTitle
+              />
+            </FlyoutTemplate.Body.Section>
+          )}
+          {!openedFromListDetailPage &&
+            listType === ExceptionListTypeEnum.RULE_DEFAULT &&
+            rule != null && (
+              <FlyoutTemplate.Body.Section title={LINKED_TO_RULE_TITLE}>
+                <ExceptionsLinkedToRule rule={rule} hideTitle />
+              </FlyoutTemplate.Body.Section>
+            )}
+          <FlyoutTemplate.Body.Accordion
+            id="editExceptionComments"
+            title={i18n.COMMENTS_SECTION_TITLE(itemToEdit.comments.length ?? 0)}
+            data-test-subj="exceptionItemCommentsAccordion"
+          >
+            <ExceptionItemComments
+              embedded
+              exceptionItemComments={itemToEdit.comments}
+              newCommentValue={newComment}
+              newCommentOnChange={setComment}
+              setCommentError={setCommentError}
+            />
+          </FlyoutTemplate.Body.Accordion>
+          {listType !== ExceptionListTypeEnum.ENDPOINT && (
+            <FlyoutTemplate.Body.Section title={EXCEPTION_EXPIRE_TIME_HEADER}>
+              <ExceptionsExpireTime
+                expireTime={expireTime}
+                setExpireTime={setExpireTime}
+                setExpireError={setExpireError}
+                hideTitle
+              />
+            </FlyoutTemplate.Body.Section>
+          )}
+          {hasAlertsUpdate && showAlertCloseOptions && (
+            <FlyoutTemplate.Body.Section title={CLOSE_ALERTS_SECTION_TITLE}>
+              <ExceptionItemsFlyoutAlertsActions
+                exceptionListType={listType}
+                shouldBulkCloseAlert={bulkCloseAlerts}
+                disableBulkClose={disableBulkClose}
+                exceptionListItems={exceptionItems}
+                isSignalIndexLoading={isSignalIndexLoading}
+                signalIndexNames={signalIndexNames}
+                isSignalIndexPatternLoading={isSignalIndexPatternLoading}
+                signalIndexPatterns={signalIndexPatterns}
+                hasUntypedRuntimeFields={runtimeFieldsResolution.hasUntypedFields}
+                closeAlertsReason={closeAlertsReason}
+                onDisableBulkClose={setDisableBulkCloseAlerts}
+                onUpdateBulkCloseIndex={setBulkCloseIndex}
+                onBulkCloseCheckboxChange={setBulkCloseAlerts}
+                onCloseAlertsReasonChange={setCloseAlertsReason}
+                hideTitle
+              />
+            </FlyoutTemplate.Body.Section>
+          )}
+        </FlyoutTemplate.Body>
+        <FlyoutTemplate.Footer>
+          <FlyoutTemplate.Footer.SecondaryAction
+            label={headerI18n.CANCEL}
+            onClick={handleCloseFlyout}
+            data-test-subj="cancelExceptionEditButton"
+          />
+          <FlyoutTemplate.Footer.PrimaryAction
+            label={submitButtonLabel}
+            onClick={handleOnSubmit}
+            isDisabled={isSubmitButtonDisabled}
+            data-test-subj="editExceptionConfirmButton"
+          />
+        </FlyoutTemplate.Footer>
+      </FlyoutTemplate>
       {showConfirmModal && confirmModal}
-    </EuiFlyout>
+    </>
   );
 };
 

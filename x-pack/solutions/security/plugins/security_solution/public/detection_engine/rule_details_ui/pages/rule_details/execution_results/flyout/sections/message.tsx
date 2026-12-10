@@ -6,30 +6,21 @@
  */
 
 import React from 'react';
-import { EuiAccordion, EuiCodeBlock, EuiSpacer, useGeneratedHtmlId } from '@elastic/eui';
+import { EuiCodeBlock } from '@elastic/eui';
 import * as i18n from '../../translations';
-import { AccordionButtonContent } from '../shared';
+import { ExecutionSection } from '../shared';
 
 interface MessageSectionProps {
   message: string;
 }
 
-export const MessageSection: React.FC<MessageSectionProps> = ({ message }) => {
-  const accordionId = useGeneratedHtmlId({ prefix: 'executionSummary' });
-
-  return (
-    <EuiAccordion
-      id={accordionId}
-      data-test-subj="executionDetailsFlyoutMessageSection"
-      buttonContent={
-        <AccordionButtonContent>{i18n.FLYOUT_ACCORDION_MESSAGE}</AccordionButtonContent>
-      }
-      initialIsOpen
-    >
-      <EuiSpacer size="s" />
-      <EuiCodeBlock isCopyable whiteSpace="pre-wrap" paddingSize="m">
-        {message}
-      </EuiCodeBlock>
-    </EuiAccordion>
-  );
-};
+export const MessageSection: React.FC<MessageSectionProps> = ({ message }) => (
+  <ExecutionSection
+    title={i18n.FLYOUT_ACCORDION_MESSAGE}
+    data-test-subj="executionDetailsFlyoutMessageSection"
+  >
+    <EuiCodeBlock isCopyable whiteSpace="pre-wrap" paddingSize="m">
+      {message}
+    </EuiCodeBlock>
+  </ExecutionSection>
+);

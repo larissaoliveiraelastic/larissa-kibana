@@ -6,7 +6,8 @@
  */
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { EuiButton, EuiToolTip } from '@elastic/eui';
+import { EuiToolTip } from '@elastic/eui';
+import { FlyoutTemplate } from '@kbn/flyout-template';
 import { useUserPrivileges } from '../../../common/components/user_privileges';
 import { RuleUpgradeEventTypes } from '../../../common/lib/telemetry/events/rule_upgrade/types';
 import { isRuleCustomized } from '../../../../common/detection_engine/rule_management/utils';
@@ -393,8 +394,8 @@ export function usePrebuiltRulesUpgrade({
 
       const isRuleTypeChanging = hasRuleTypeChange(ruleUpgradeState);
       return (
-        <EuiButton
-          disabled={
+        <FlyoutTemplate.Footer.PrimaryAction
+          isDisabled={
             !canEditRules ||
             loadingRules.includes(rule.rule_id) ||
             isRefetching ||
@@ -411,11 +412,9 @@ export function usePrebuiltRulesUpgrade({
             }
             closeRulePreview();
           }}
-          fill
+          label={i18n.UPDATE_BUTTON_LABEL}
           data-test-subj="updatePrebuiltRuleFromFlyoutButton"
-        >
-          {i18n.UPDATE_BUTTON_LABEL}
-        </EuiButton>
+        />
       );
     },
     [

@@ -5,7 +5,7 @@
  * 2.0.
  */
 
-import { EuiButton, EuiFlexGroup, EuiFlexItem } from '@elastic/eui';
+import { FlyoutTemplate } from '@kbn/flyout-template';
 import { useIsMutating } from '@kbn/react-query';
 import type { Dispatch, SetStateAction } from 'react';
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
@@ -270,33 +270,34 @@ export const AddPrebuiltRulesTableContextProvider = ({
         !(isPreviewRuleLoading || isRefetching || isInitializingPrebuiltRulesPackage);
 
       return (
-        <EuiFlexGroup>
-          <EuiFlexItem>
-            <EuiButton
-              disabled={!canPreviewedRuleBeInstalled}
-              onClick={() => {
-                installOneRule(rule.rule_id);
-                closeRulePreview();
-              }}
-              data-test-subj="installPrebuiltRuleFromFlyoutButton"
-            >
-              {i18n.INSTALL_WITHOUT_ENABLING_BUTTON_LABEL}
-            </EuiButton>
-          </EuiFlexItem>
-          <EuiFlexItem>
-            <EuiButton
-              disabled={!canPreviewedRuleBeInstalled}
-              onClick={() => {
-                installOneRule(rule.rule_id, true);
-                closeRulePreview();
-              }}
-              fill
-              data-test-subj="installAndEnablePrebuiltRuleFromFlyoutButton"
-            >
-              {i18n.INSTALL_AND_ENABLE_BUTTON_LABEL}
-            </EuiButton>
-          </EuiFlexItem>
-        </EuiFlexGroup>
+        <FlyoutTemplate.Footer.PrimaryActionMenu
+          label={i18n.INSTALL_AND_ENABLE_BUTTON_LABEL}
+          isDisabled={!canPreviewedRuleBeInstalled}
+          data-test-subj="installPrebuiltRuleFromFlyoutMenu"
+          panels={[
+            {
+              id: 0,
+              items: [
+                {
+                  name: i18n.INSTALL_WITHOUT_ENABLING_BUTTON_LABEL,
+                  onClick: () => {
+                    installOneRule(rule.rule_id);
+                    closeRulePreview();
+                  },
+                  'data-test-subj': 'installPrebuiltRuleFromFlyoutButton',
+                },
+                {
+                  name: i18n.INSTALL_AND_ENABLE_BUTTON_LABEL,
+                  onClick: () => {
+                    installOneRule(rule.rule_id, true);
+                    closeRulePreview();
+                  },
+                  'data-test-subj': 'installAndEnablePrebuiltRuleFromFlyoutButton',
+                },
+              ],
+            },
+          ]}
+        />
       );
     },
     [loadingRules, canEditRules, isRefetching, isInitializingPrebuiltRulesPackage, installOneRule]

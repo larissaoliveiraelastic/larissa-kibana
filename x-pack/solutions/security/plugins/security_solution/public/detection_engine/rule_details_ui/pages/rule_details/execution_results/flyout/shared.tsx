@@ -7,14 +7,8 @@
 
 import React from 'react';
 import { css } from '@emotion/react';
-import {
-  EuiFlexGroup,
-  EuiFlexItem,
-  EuiIconTip,
-  EuiText,
-  EuiTitle,
-  useEuiTheme,
-} from '@elastic/eui';
+import { EuiFlexGroup, EuiFlexItem, EuiText, useEuiTheme } from '@elastic/eui';
+import { FlyoutAccordion } from '@kbn/flyout-sections';
 
 const tooltipListCss = css`
   list-style: disc;
@@ -45,22 +39,21 @@ export const Tooltip: React.FC<{ items: TooltipItem[] }> = ({ items }) => (
   </ul>
 );
 
-export const AccordionButtonContent: React.FC<{
-  children: React.ReactNode;
+export const ExecutionSection: React.FC<{
+  title: string;
   tooltip?: React.ReactNode;
-}> = ({ children, tooltip }) => (
-  <EuiFlexGroup gutterSize="xs" alignItems="center" responsive={false}>
-    <EuiFlexItem grow={false}>
-      <EuiTitle size="xxs">
-        <span>{children}</span>
-      </EuiTitle>
-    </EuiFlexItem>
-    {tooltip && (
-      <EuiFlexItem grow={false}>
-        <EuiIconTip content={tooltip} type="question" color="subdued" />
-      </EuiFlexItem>
-    )}
-  </EuiFlexGroup>
+  'data-test-subj'?: string;
+  children: React.ReactNode;
+}> = ({ title, tooltip, children, 'data-test-subj': dataTestSubj }) => (
+  <FlyoutAccordion
+    title={title}
+    tooltip={tooltip}
+    icon={tooltip ? 'question' : undefined}
+    initialIsOpen
+    data-test-subj={dataTestSubj}
+  >
+    {children}
+  </FlyoutAccordion>
 );
 
 export const FieldLabel: React.FC<{ label: string }> = ({ label }) => (

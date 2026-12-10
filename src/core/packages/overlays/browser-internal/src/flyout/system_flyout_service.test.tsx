@@ -453,9 +453,20 @@ describe('SystemFlyoutService', () => {
         </FlyoutTemplate>
       );
 
-    /** The contract handed to the content subtree: resolved root props plus `close`. */
-    const managedValue = (call = 0) =>
-      mockReactDomRender.mock.calls[call][0].props.children.props.value;
+    /**
+     * The contract handed to the content subtree: resolved root props plus `close`.
+     * `openTemplate` wraps that provider in the push/overlay controller, so the value is the
+     * provider the controller's render prop returns for the initial type and size.
+     */
+    const managedValue = (call = 0) => {
+      const controller = mockReactDomRender.mock.calls[call][0].props.children;
+      const provider = controller.props.children({
+        type: controller.props.initialType ?? 'overlay',
+        size: controller.props.initialSize,
+        onResize: jest.fn(),
+      });
+      return provider.props.value;
+    };
 
     /** Silences the React error log a deliberate render failure produces. */
     const silenceReactErrors = () => jest.spyOn(console, 'error').mockImplementation(() => {});

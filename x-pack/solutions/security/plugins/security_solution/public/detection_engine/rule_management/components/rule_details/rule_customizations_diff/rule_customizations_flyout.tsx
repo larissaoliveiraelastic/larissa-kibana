@@ -6,7 +6,8 @@
  */
 
 import React, { memo, useCallback, useMemo, useRef, useEffect, useState } from 'react';
-import { EuiButton, EuiCallOut, EuiSpacer, EuiToolTip } from '@elastic/eui';
+import { EuiCallOut, EuiSpacer, EuiToolTip } from '@elastic/eui';
+import { FlyoutTemplate } from '@kbn/flyout-template';
 import { useAppToasts } from '../../../../../common/hooks/use_app_toasts';
 import type {
   PartialThreeWayRuleDiff,
@@ -78,16 +79,14 @@ export const RuleCustomizationsFlyout = memo(function RuleCustomizationsFlyout({
 
   const ruleActions = useMemo(() => {
     return isReverting ? (
-      <EuiButton
+      <FlyoutTemplate.Footer.PrimaryAction
         onClick={revertRule}
         isDisabled={isLoading || isOutdated}
-        fill
         data-test-subj="revertPrebuiltRuleFromFlyoutButton"
         iconType="chevronLimitLeft"
         iconSide="left"
-      >
-        {i18n.REVERT_BUTTON_LABEL}
-      </EuiButton>
+        label={i18n.REVERT_BUTTON_LABEL}
+      />
     ) : null;
   }, [isLoading, isOutdated, isReverting, revertRule]);
 

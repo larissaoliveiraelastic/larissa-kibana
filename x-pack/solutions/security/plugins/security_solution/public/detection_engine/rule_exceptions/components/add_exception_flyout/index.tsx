@@ -6,22 +6,10 @@
  */
 
 import React, { memo, useCallback, useEffect, useMemo, useReducer, useState } from 'react';
-import styled from '@emotion/styled';
 import { isEmpty } from 'lodash/fp';
 
-import {
-  EuiButton,
-  EuiCallOut,
-  EuiFlexGroup,
-  EuiFlyout,
-  EuiFlyoutBody,
-  EuiHorizontalRule,
-  EuiSkeletonText,
-  EuiSpacer,
-  EuiText,
-  EuiTitle,
-  useGeneratedHtmlId,
-} from '@elastic/eui';
+import { EuiFlexGroup, EuiSkeletonText } from '@elastic/eui';
+import { FlyoutTemplate } from '@kbn/flyout-template';
 
 import { ENDPOINT_ARTIFACT_LISTS } from '@kbn/securitysolution-list-constants';
 import type { ExceptionListSchema, OsTypeArray } from '@kbn/securitysolution-io-ts-list-types';
@@ -68,19 +56,18 @@ import { useCloseAlertsFromExceptions } from '../../logic/use_close_alerts';
 import { ruleTypesThatAllowLargeValueLists } from '../../utils/constants';
 import { useInvalidateFetchRuleByIdQuery } from '../../../rule_management/api/hooks/use_fetch_rule_by_id_query';
 import { ExceptionsExpireTime } from '../flyout_components/expire_time';
+import { RULE_EXCEPTION_CONDITIONS } from '../flyout_components/item_conditions/translations';
+import { RULE_EXCEPTION_NAME_LABEL } from '../flyout_components/item_meta_form/translations';
+import { ADD_TO_LISTS_SECTION_TITLE } from '../flyout_components/add_exception_to_rule_or_list/translations';
+import { EXCEPTION_EXPIRE_TIME_HEADER } from '../flyout_components/expire_time/translations';
+import { CLOSE_ALERTS_SECTION_TITLE } from '../flyout_components/alerts_actions/translations';
 import {
   ArtifactConfirmModal,
   CONFIRM_WARNING_MODAL_LABELS,
 } from '../../../../management/components/artifact_list_page/components/artifact_confirm_modal';
-import { ExceptionFlyoutFooter } from '../flyout_components/footer';
-import { ExceptionFlyoutHeader } from '../flyout_components/header';
 import * as headerI18n from '../flyout_components/header/translations';
 import { isSubmitDisabled, prepareNewItemsForSubmission, prepareToCloseAlerts } from './helpers';
 import { useAlertsPrivileges } from '../../../../detections/containers/detection_engine/alerts/use_alerts_privileges';
-
-const SectionHeader = styled(EuiTitle)`
-  font-weight: ${({ theme }) => theme.euiTheme.font.weight.semiBold};
-`;
 
 export interface AddExceptionFlyoutProps {
   rules: Rule[] | null;
@@ -100,12 +87,6 @@ export interface AddExceptionFlyoutProps {
   onCancel: (didRuleChange: boolean) => void;
   onConfirm: (didRuleChange: boolean, didCloseAlert: boolean, didBulkCloseAlert: boolean) => void;
 }
-
-const FlyoutBodySection = styled(EuiFlyoutBody)`
-  &.builder-section {
-    overflow-y: scroll;
-  }
-`;
 
 export const AddExceptionFlyout = memo(function AddExceptionFlyout({
   rules,
@@ -543,10 +524,6 @@ export const AddExceptionFlyout = memo(function AddExceptionFlyout({
     onCancel(false);
   }, [onCancel]);
 
-  const exceptionFlyoutTitleId = useGeneratedHtmlId({
-    prefix: 'exceptionFlyoutTitle',
-  });
-
   const flyoutAriaLabel = useMemo(() => {
     return listType === ExceptionListTypeEnum.ENDPOINT
       ? headerI18n.ADD_ENDPOINT_EXCEPTION
@@ -573,151 +550,157 @@ export const AddExceptionFlyout = memo(function AddExceptionFlyout({
     );
   }, [links, listType, submitException, wildcardWarningExists, malformedMatchesFields]);
 
+  const submitButtonLabel =
+    listType === ExceptionListTypeEnum.ENDPOINT
+      ? headerI18n.ADD_ENDPOINT_EXCEPTION
+      : headerI18n.CREATE_RULE_EXCEPTION;
+
   return (
-    <EuiFlyout
-      session="never"
-      size="l"
-      onClose={handleCloseFlyout}
-      data-test-subj="addExceptionFlyout"
-      aria-label={flyoutAriaLabel}
-    >
-      <ExceptionFlyoutHeader
-        listType={listType}
-        titleId={exceptionFlyoutTitleId}
-        dataTestSubjId={'exceptionFlyoutTitle'}
-      />
-      <FlyoutBodySection className="builder-section">
-        {
-          // TODO: This is a quick fix to make sure that we do not lose conditions state on refetching index patterns via `useFetchIndexPatterns`
-          // which happens due to data being stale after 5 minutes (in `useFetchJobsSummaryQuery`, `useFetchModulesQuery` and `useFetchRecognizerQuery`)
-          // which makes useQuery triggering data refetch.
-          // To fix the issue properly, we will need to do refactoring and store conditions state in the parent component (`AddExceptionFlyout`)
-          // instead of keeping it in `ExceptionsConditions` which can be removed and recreated due to fetching steps described above.
-          // Refactoring ticket: https://github.com/elastic/security-team/issues/8197
-        }
-        {isLoading && <EuiSkeletonText data-test-subj="loadingAddExceptionFlyout" lines={4} />}
-        {errorSubmitting != null && (
-          <>
-            <EuiCallOut
-              announceOnMount
-              data-test-subj="addExceptionErrorCallOut"
-              title={i18n.SUBMIT_ERROR_TITLE}
-              color="danger"
-              iconType="warning"
-            >
-              <EuiText>{i18n.SUBMIT_ERROR_DISMISS_MESSAGE}</EuiText>
-              <EuiSpacer size="s" />
-              <EuiButton
-                data-test-subj="addExceptionErrorDismissButton"
-                color="danger"
-                onClick={handleDismissError}
-              >
-                {i18n.SUBMIT_ERROR_DISMISS_BUTTON}
-              </EuiButton>
-            </EuiCallOut>
-            <EuiSpacer size="s" />
-          </>
-        )}
-        <ExceptionsFlyoutMeta
-          exceptionItemName={exceptionItemName}
-          onChange={setExceptionItemMeta}
+    <>
+      <FlyoutTemplate
+        session="never"
+        size="l"
+        resizable
+        onClose={handleCloseFlyout}
+        data-test-subj="addExceptionFlyout"
+        aria-label={flyoutAriaLabel}
+      >
+        <FlyoutTemplate.Header
+          title={flyoutAriaLabel}
+          description={rules?.length === 1 ? rules[0].name : undefined}
+          data-test-subj="exceptionFlyoutTitle"
         />
-        <EuiHorizontalRule />
-        <ExceptionsConditions
-          exceptionItemName={exceptionItemName}
-          allowLargeValueLists={allowLargeValueLists}
-          exceptionListItems={initialItems}
-          exceptionListType={listType}
-          indexPatterns={indexPatterns}
-          rules={rules}
-          selectedOs={selectedOs}
-          showOsTypeOptions={listType === ExceptionListTypeEnum.ENDPOINT && !hasAlertData}
-          isEdit={false}
-          onOsChange={setSelectedOs}
-          onExceptionItemAdd={setExceptionItemsToAdd}
-          onSetErrorExists={setConditionsValidationError}
-          getExtendedFields={getExtendedFields}
-        />
-        {(wildcardWarningExists ||
-          malformedMatchesValueExists ||
-          partialCodeSignatureWarningExists) && (
-          <EuiFlexGroup direction="column" gutterSize="s">
-            {wildcardWarningExists && <WildCardWithWrongOperatorCallout />}
-            {malformedMatchesValueExists && <MalformedMatchesValueCallout />}
-            {partialCodeSignatureWarningExists && <PartialCodeSignatureCallout />}
-          </EuiFlexGroup>
-        )}
-        {listType !== ExceptionListTypeEnum.ENDPOINT && !sharedListToAddTo?.length && (
-          <>
-            <EuiHorizontalRule />
-            <ExceptionsAddToRulesOrLists
-              rules={rules}
-              isBulkAction={isBulkAction}
-              selectedRadioOption={addExceptionToRadioSelection}
-              onListSelectionChange={setListsToAddExceptionTo}
-              onRuleSelectionChange={setSelectedRules}
-              onRadioChange={setRadioOption}
-            />
-          </>
-        )}
-        <EuiHorizontalRule />
-        <ExceptionItemComments
-          accordionTitle={
-            <SectionHeader size="xs">
-              <h3>{i18n.COMMENTS_SECTION_TITLE(newComment ? 1 : 0)}</h3>
-            </SectionHeader>
+        <FlyoutTemplate.Body>
+          {
+            // TODO: This is a quick fix to make sure that we do not lose conditions state on refetching index patterns via `useFetchIndexPatterns`
+            // which happens due to data being stale after 5 minutes (in `useFetchJobsSummaryQuery`, `useFetchModulesQuery` and `useFetchRecognizerQuery`)
+            // which makes useQuery triggering data refetch.
+            // To fix the issue properly, we will need to do refactoring and store conditions state in the parent component (`AddExceptionFlyout`)
+            // instead of keeping it in `ExceptionsConditions` which can be removed and recreated due to fetching steps described above.
+            // Refactoring ticket: https://github.com/elastic/security-team/issues/8197
           }
-          initialIsOpen={!!newComment}
-          newCommentValue={newComment}
-          newCommentOnChange={setComment}
-          setCommentError={setCommentError}
-        />
-        {listType !== ExceptionListTypeEnum.ENDPOINT && (
-          <>
-            <EuiHorizontalRule />
-            <ExceptionsExpireTime
-              expireTime={expireTime}
-              setExpireTime={setExpireTime}
-              setExpireError={setExpireError}
+          {isLoading && <EuiSkeletonText data-test-subj="loadingAddExceptionFlyout" lines={4} />}
+          {errorSubmitting != null && (
+            <FlyoutTemplate.Body.Callout
+              level="danger"
+              title={i18n.SUBMIT_ERROR_TITLE}
+              text={i18n.SUBMIT_ERROR_DISMISS_MESSAGE}
+              onDismiss={handleDismissError}
+              data-test-subj="addExceptionErrorCallOut"
             />
-          </>
-        )}
-        {hasAlertsUpdate && showAlertCloseOptions && (
-          <>
-            <EuiHorizontalRule />
-            <ExceptionItemsFlyoutAlertsActions
+          )}
+          <FlyoutTemplate.Body.Section title={RULE_EXCEPTION_NAME_LABEL}>
+            <ExceptionsFlyoutMeta
+              exceptionItemName={exceptionItemName}
+              onChange={setExceptionItemMeta}
+              hideLabel
+            />
+          </FlyoutTemplate.Body.Section>
+          <FlyoutTemplate.Body.Section title={RULE_EXCEPTION_CONDITIONS}>
+            <ExceptionsConditions
+              exceptionItemName={exceptionItemName}
+              allowLargeValueLists={allowLargeValueLists}
+              exceptionListItems={initialItems}
               exceptionListType={listType}
-              shouldCloseSingleAlert={closeSingleAlert}
-              shouldBulkCloseAlert={bulkCloseAlerts}
-              disableBulkClose={disableBulkClose}
-              exceptionListItems={exceptionItems}
-              alertData={alertData}
-              alertStatus={alertStatus}
-              isAlertDataLoading={isAlertDataLoading ?? false}
-              isSignalIndexLoading={isSignalIndexLoading}
-              signalIndexNames={signalIndexNames}
-              isSignalIndexPatternLoading={isSignalIndexPatternLoading}
-              signalIndexPatterns={signalIndexPatterns}
-              hasUntypedRuntimeFields={runtimeFieldsResolution.hasUntypedFields}
-              closeAlertsReason={closeAlertsReason}
-              onDisableBulkClose={setDisableBulkCloseAlerts}
-              onUpdateBulkCloseIndex={setBulkCloseIndex}
-              onBulkCloseCheckboxChange={setBulkCloseAlerts}
-              onSingleAlertCloseCheckboxChange={setCloseSingleAlert}
-              onCloseAlertsReasonChange={setCloseAlertsReason}
+              indexPatterns={indexPatterns}
+              rules={rules}
+              selectedOs={selectedOs}
+              showOsTypeOptions={listType === ExceptionListTypeEnum.ENDPOINT && !hasAlertData}
+              isEdit={false}
+              hideTitle
+              onOsChange={setSelectedOs}
+              onExceptionItemAdd={setExceptionItemsToAdd}
+              onSetErrorExists={setConditionsValidationError}
+              getExtendedFields={getExtendedFields}
             />
-          </>
-        )}
-      </FlyoutBodySection>
-      <ExceptionFlyoutFooter
-        listType={listType}
-        isSubmitButtonDisabled={isSubmitButtonDisabled}
-        cancelButtonDataTestSubjId={'cancelExceptionAddButton'}
-        submitButtonDataTestSubjId={'addExceptionConfirmButton'}
-        handleOnSubmit={handleOnSubmit}
-        handleCloseFlyout={handleCloseFlyout}
-      />
+            {(wildcardWarningExists ||
+              malformedMatchesValueExists ||
+              partialCodeSignatureWarningExists) && (
+              <EuiFlexGroup direction="column" gutterSize="s">
+                {wildcardWarningExists && <WildCardWithWrongOperatorCallout />}
+                {malformedMatchesValueExists && <MalformedMatchesValueCallout />}
+                {partialCodeSignatureWarningExists && <PartialCodeSignatureCallout />}
+              </EuiFlexGroup>
+            )}
+          </FlyoutTemplate.Body.Section>
+          {listType !== ExceptionListTypeEnum.ENDPOINT && !sharedListToAddTo?.length && (
+            <FlyoutTemplate.Body.Section title={ADD_TO_LISTS_SECTION_TITLE}>
+              <ExceptionsAddToRulesOrLists
+                rules={rules}
+                isBulkAction={isBulkAction}
+                selectedRadioOption={addExceptionToRadioSelection}
+                onListSelectionChange={setListsToAddExceptionTo}
+                onRuleSelectionChange={setSelectedRules}
+                onRadioChange={setRadioOption}
+                hideTitle
+              />
+            </FlyoutTemplate.Body.Section>
+          )}
+          <FlyoutTemplate.Body.Accordion
+            id="addExceptionComments"
+            title={i18n.COMMENTS_SECTION_TITLE(newComment ? 1 : 0)}
+            initialIsOpen={!!newComment}
+            data-test-subj="exceptionItemCommentsAccordion"
+          >
+            <ExceptionItemComments
+              embedded
+              newCommentValue={newComment}
+              newCommentOnChange={setComment}
+              setCommentError={setCommentError}
+            />
+          </FlyoutTemplate.Body.Accordion>
+          {listType !== ExceptionListTypeEnum.ENDPOINT && (
+            <FlyoutTemplate.Body.Section title={EXCEPTION_EXPIRE_TIME_HEADER}>
+              <ExceptionsExpireTime
+                expireTime={expireTime}
+                setExpireTime={setExpireTime}
+                setExpireError={setExpireError}
+                hideTitle
+              />
+            </FlyoutTemplate.Body.Section>
+          )}
+          {hasAlertsUpdate && showAlertCloseOptions && (
+            <FlyoutTemplate.Body.Section title={CLOSE_ALERTS_SECTION_TITLE}>
+              <ExceptionItemsFlyoutAlertsActions
+                exceptionListType={listType}
+                shouldCloseSingleAlert={closeSingleAlert}
+                shouldBulkCloseAlert={bulkCloseAlerts}
+                disableBulkClose={disableBulkClose}
+                exceptionListItems={exceptionItems}
+                alertData={alertData}
+                alertStatus={alertStatus}
+                isAlertDataLoading={isAlertDataLoading ?? false}
+                isSignalIndexLoading={isSignalIndexLoading}
+                signalIndexNames={signalIndexNames}
+                isSignalIndexPatternLoading={isSignalIndexPatternLoading}
+                signalIndexPatterns={signalIndexPatterns}
+                hasUntypedRuntimeFields={runtimeFieldsResolution.hasUntypedFields}
+                closeAlertsReason={closeAlertsReason}
+                onDisableBulkClose={setDisableBulkCloseAlerts}
+                onUpdateBulkCloseIndex={setBulkCloseIndex}
+                onBulkCloseCheckboxChange={setBulkCloseAlerts}
+                onSingleAlertCloseCheckboxChange={setCloseSingleAlert}
+                onCloseAlertsReasonChange={setCloseAlertsReason}
+                hideTitle
+              />
+            </FlyoutTemplate.Body.Section>
+          )}
+        </FlyoutTemplate.Body>
+        <FlyoutTemplate.Footer>
+          <FlyoutTemplate.Footer.SecondaryAction
+            label={headerI18n.CANCEL}
+            onClick={handleCloseFlyout}
+            data-test-subj="cancelExceptionAddButton"
+          />
+          <FlyoutTemplate.Footer.PrimaryAction
+            label={submitButtonLabel}
+            onClick={handleOnSubmit}
+            isDisabled={isSubmitButtonDisabled}
+            data-test-subj="addExceptionConfirmButton"
+          />
+        </FlyoutTemplate.Footer>
+      </FlyoutTemplate>
       {showConfirmModal && confirmModal}
-    </EuiFlyout>
+    </>
   );
 });

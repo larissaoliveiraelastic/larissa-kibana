@@ -86,6 +86,8 @@ interface ExceptionsFlyoutConditionsComponentProps {
   onSetErrorExists: (errorExists: boolean) => void;
 
   getExtendedFields?: (fields: string[]) => Promise<DataViewField[]>;
+  /* The FlyoutTemplate section already titles this block. */
+  hideTitle?: boolean;
 }
 
 const ExceptionsConditionsComponent: React.FC<ExceptionsFlyoutConditionsComponentProps> = ({
@@ -102,6 +104,7 @@ const ExceptionsConditionsComponent: React.FC<ExceptionsFlyoutConditionsComponen
   onExceptionItemAdd,
   onSetErrorExists,
   getExtendedFields,
+  hideTitle = false,
 }): JSX.Element => {
   const { http, kql } = useKibana().services;
   const isEndpointException = useMemo(
@@ -207,9 +210,11 @@ const ExceptionsConditionsComponent: React.FC<ExceptionsFlyoutConditionsComponen
 
   return (
     <>
-      <SectionHeader size="xs">
-        <h3>{i18n.RULE_EXCEPTION_CONDITIONS}</h3>
-      </SectionHeader>
+      {!hideTitle && (
+        <SectionHeader size="xs">
+          <h3>{i18n.RULE_EXCEPTION_CONDITIONS}</h3>
+        </SectionHeader>
+      )}
       {includesRuleWithEQLSequenceStatement && (
         <>
           <EuiCallOut

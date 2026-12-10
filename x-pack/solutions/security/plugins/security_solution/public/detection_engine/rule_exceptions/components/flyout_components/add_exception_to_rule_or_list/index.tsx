@@ -25,6 +25,8 @@ interface ExceptionsAddToRulesOrListsComponentProps {
   onListSelectionChange: (lists: ExceptionListSchema[]) => void;
   onRuleSelectionChange: (rulesSelectedToAdd: Rule[]) => void;
   onRadioChange: (radioId: string) => void;
+  /* The FlyoutTemplate section already titles this block. */
+  hideTitle?: boolean;
 }
 
 const SectionHeader = styled(EuiTitle)`
@@ -38,6 +40,7 @@ const ExceptionsAddToRulesOrListsComponent: React.FC<ExceptionsAddToRulesOrLists
   onListSelectionChange,
   onRuleSelectionChange,
   onRadioChange,
+  hideTitle = false,
 }): JSX.Element => {
   const isSingleRule = useMemo(() => rules != null && rules.length === 1, [rules]);
 
@@ -77,14 +80,18 @@ const ExceptionsAddToRulesOrListsComponent: React.FC<ExceptionsAddToRulesOrLists
 
   return (
     <EuiPanel
-      paddingSize="none"
+      paddingSize="m"
       hasShadow={false}
       data-test-subj="exceptionItemAddToRuleOrListSection"
     >
-      <SectionHeader size="xs">
-        <h3>{i18n.ADD_TO_LISTS_SECTION_TITLE}</h3>
-      </SectionHeader>
-      <EuiSpacer size="s" />
+      {!hideTitle && (
+        <>
+          <SectionHeader size="xs">
+            <h3>{i18n.ADD_TO_LISTS_SECTION_TITLE}</h3>
+          </SectionHeader>
+          <EuiSpacer size="s" />
+        </>
+      )}
       <ExceptionsAddToRulesOptions
         possibleRules={rules}
         isSingleRule={isSingleRule}
