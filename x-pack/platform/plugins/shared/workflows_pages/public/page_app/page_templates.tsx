@@ -12,8 +12,8 @@ import {
   EuiFlexGroup,
   EuiFlexItem,
   EuiFormRow,
+  EuiHorizontalRule,
   EuiIconTip,
-  EuiPanel,
   EuiSpacer,
   EuiText,
   EuiTitle,
@@ -32,7 +32,13 @@ import type {
 import { getSubmitButtonOptions } from '@rjsf/utils';
 import React from 'react';
 import { i18n } from '@kbn/i18n';
-import { CheckboxesWidget, HiddenWidget, JsonObjectField, RadioWidget } from './page_widgets';
+import {
+  CheckboxWidget,
+  CheckboxesWidget,
+  HiddenWidget,
+  JsonObjectField,
+  RadioWidget,
+} from './page_widgets';
 
 const moveUpLabel = i18n.translate('workflowsPages.form.array.moveUp', {
   defaultMessage: 'Move up',
@@ -47,6 +53,9 @@ const removeLabel = i18n.translate('workflowsPages.form.array.remove', {
   defaultMessage: 'Remove item',
 });
 const addLabel = i18n.translate('workflowsPages.form.array.add', { defaultMessage: 'Add item' });
+const requiredLabel = i18n.translate('workflowsPages.form.required', {
+  defaultMessage: 'Required',
+});
 const clearLabel = i18n.translate('workflowsPages.form.clear', { defaultMessage: 'Clear' });
 
 const ROOT_ID = 'root';
@@ -54,6 +63,8 @@ const ROOT_ID = 'root';
 /** The page state that the form templates read. */
 export interface PageFormContext {
   isSubmitting: boolean;
+  /** False until every required field has a value. */
+  canSubmit: boolean;
 }
 
 /**
@@ -83,14 +94,33 @@ const FieldTemplate = ({
     return children;
   }
   // RJSF hides the label of a list and a JSON object, but they need their name above them.
-  const showLabel = displayLabel || schema.type === 'array' || isJsonObject;
+  // A list that is a whole group sets `label: false`: the group title names it, and each item
+  // keeps its own name. A checkbox draws its label on the control, so the row does not repeat it.
+  const labelOption = (uiSchema?.['ui:options'] as { label?: boolean } | undefined)?.label;
+  const showLabel =
+    labelOption !== false &&
+    uiSchema?.['ui:widget'] !== CheckboxWidget &&
+    (displayLabel || schema.type === 'array' || isJsonObject);
   // EUI help pattern: the description is the hint under the field, and `ui:help` is a tooltip
   // next to the label. A field without a label row (a checkbox) shows both under the field.
   const showHelpTip = showLabel && Boolean(rawHelp);
-  const helpText = [rawDescription, showHelpTip ? undefined : rawHelp].filter(Boolean).join(' ');
+  // A description that the field shows as its placeholder is not repeated under the field.
+  const shownAsPlaceholder = rawDescription && rawDescription === uiSchema?.['ui:placeholder'];
   // A group of controls is named by a legend. A single control by a label for its id.
   const widget = uiSchema?.['ui:widget'];
+  // A checkbox list is read before the choices, so its description sits under the label.
+  const readBeforeChoices =
+    widget === CheckboxesWidget && Boolean(rawDescription) && !shownAsPlaceholder;
+  const helpText = [
+    readBeforeChoices || shownAsPlaceholder ? undefined : rawDescription,
+    showHelpTip ? undefined : rawHelp,
+  ]
+    .filter(Boolean)
+    .join(' ');
   const isGroup = schema.type === 'array' || widget === RadioWidget || widget === CheckboxesWidget;
+  // The first list row can be required. Rows added after it are optional.
+  const addedListItem = /_(\d+)$/.exec(id);
+  const isOptionalListItem = addedListItem !== null && Number(addedListItem[1]) > 0;
   return (
     <EuiFormRow
       id={id}
@@ -109,9 +139,9 @@ const FieldTemplate = ({
         ) : undefined
       }
       labelAppend={
-        showLabel && required ? (
+        showLabel && required && !isOptionalListItem ? (
           <EuiText size="xs" color="subdued">
-            {i18n.translate('workflowsPages.form.required', { defaultMessage: 'Required' })}
+            {requiredLabel}
           </EuiText>
         ) : undefined
       }
@@ -120,7 +150,31 @@ const FieldTemplate = ({
       error={rawErrors}
       fullWidth
     >
-      {children}
+      {readBeforeChoices ? (
+        <div>
+          <EuiText size="xs" color="subdued">
+            <p>{rawDescription}</p>
+          </EuiText>
+          <EuiSpacer size="s" />
+          {children}
+        </div>
+      ) : widget === CheckboxWidget && required ? (
+        <EuiFlexGroup
+          justifyContent="spaceBetween"
+          alignItems="center"
+          gutterSize="s"
+          responsive={false}
+        >
+          <EuiFlexItem grow={false}>{children}</EuiFlexItem>
+          <EuiFlexItem grow={false}>
+            <EuiText size="xs" color="subdued">
+              {requiredLabel}
+            </EuiText>
+          </EuiFlexItem>
+        </EuiFlexGroup>
+      ) : (
+        children
+      )}
     </EuiFormRow>
   );
 };
@@ -131,24 +185,46 @@ const ObjectFieldTemplate = ({
   title,
   description,
   fieldPathId,
+  uiSchema,
 }: ObjectFieldTemplateProps) => {
+  const isRoot = fieldPathId.$id === ROOT_ID;
+  const visible = properties.filter((property) => {
+    const fieldUi = uiSchema?.[property.name] as { 'ui:widget'?: unknown } | undefined;
+    return !property.hidden && fieldUi?.['ui:widget'] !== HiddenWidget;
+  });
+  if (isRoot) {
+    return (
+      <EuiFlexGroup direction="column" gutterSize="none">
+        {visible.map((property, index) => (
+          <div key={property.name}>
+            {index > 0 && (
+              <>
+                <EuiSpacer size="l" />
+                <EuiHorizontalRule margin="none" />
+                <EuiSpacer size="l" />
+              </>
+            )}
+            {property.content}
+          </div>
+        ))}
+      </EuiFlexGroup>
+    );
+  }
   const fields = (
     <EuiFlexGroup direction="column" gutterSize="m">
-      {properties
-        .filter((property) => !property.hidden)
-        .map((property) => (
-          <div key={property.name}>{property.content}</div>
-        ))}
+      {visible.map((property) => (
+        <div key={property.name}>{property.content}</div>
+      ))}
     </EuiFlexGroup>
   );
-  if (fieldPathId.$id === ROOT_ID) {
-    return fields;
-  }
+  const hasHeading = Boolean(title) || (typeof description === 'string' && Boolean(description));
+  // The title names the group. A box around one field does not add a boundary, so the
+  // space between titles is what separates the groups.
   return (
-    <EuiPanel hasBorder paddingSize="m">
+    <div>
       {title && (
-        <EuiTitle size="xxs">
-          <h3>{title}</h3>
+        <EuiTitle size="xs">
+          <h2>{title}</h2>
         </EuiTitle>
       )}
       {typeof description === 'string' && description && (
@@ -156,9 +232,9 @@ const ObjectFieldTemplate = ({
           <p>{description}</p>
         </EuiText>
       )}
-      {(title || description) && <EuiSpacer size="s" />}
+      {hasHeading && <EuiSpacer size="m" />}
       {fields}
-    </EuiPanel>
+    </div>
   );
 };
 
@@ -189,13 +265,16 @@ const ArrayFieldItemTemplate = ({
   disabled,
   readonly,
 }: ArrayFieldItemTemplateProps) => {
-  const { hasMoveUp, hasMoveDown, hasCopy, hasRemove } = buttonsProps;
+  const { hasMoveUp, hasMoveDown, hasCopy, hasRemove, index } = buttonsProps;
   const isLocked = Boolean(disabled || readonly);
+  // The first tag is required. Only a tag added after it can be removed.
+  const showRemove = hasRemove && index > 0;
+  const showToolbar = hasToolbar && (hasMoveUp || hasMoveDown || hasCopy || showRemove);
   return (
-    <EuiFlexGroup gutterSize="s" alignItems="flexStart" responsive={false}>
+    <EuiFlexGroup gutterSize="s" alignItems="flexEnd" responsive={false}>
       <EuiFlexItem>{children}</EuiFlexItem>
-      {hasToolbar && (
-        <EuiFlexItem grow={false}>
+      {showToolbar && (
+        <EuiFlexItem grow={false} style={{ marginBottom: 8 }}>
           <EuiFlexGroup gutterSize="xs" responsive={false}>
             {(hasMoveUp || hasMoveDown) && (
               <>
@@ -221,7 +300,7 @@ const ArrayFieldItemTemplate = ({
                 onClick={buttonsProps.onCopyItem}
               />
             )}
-            {hasRemove && (
+            {showRemove && (
               <IconAction
                 iconType="trash"
                 color="danger"
@@ -291,6 +370,7 @@ const SubmitButton = ({
         <EuiButton
           type="submit"
           fill
+          isDisabled={!registry.formContext.canSubmit || registry.formContext.isSubmitting}
           isLoading={registry.formContext.isSubmitting}
           data-test-subj="workflowPageSubmit"
         >

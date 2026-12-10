@@ -23,13 +23,14 @@ import type { UseEuiTheme } from '@elastic/eui';
 // compiles schemas with `new Function`, so the page imports the form component alone.
 import Form from '@rjsf/core/lib/components/Form.js';
 import type { IChangeEvent } from '@rjsf/core';
-import type { ErrorSchema } from '@rjsf/utils';
+import type { ErrorSchema, RJSFSchema } from '@rjsf/utils';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ReactDOM from 'react-dom';
 import type { CoreStart, HttpSetup, IHttpFetchError } from '@kbn/core/public';
 import { useMemoCss } from '@kbn/css-utils/public/use_memo_css';
 import { i18n } from '@kbn/i18n';
 import { KbnDangerCallout } from '@kbn/ui-callout';
+import { PAGE_INPUT_REQUIRED_MESSAGE } from '@kbn/workflows/spec/lib/page_inputs';
 import type {
   WorkflowPageDefinition,
   WorkflowPageRef,
@@ -78,6 +79,24 @@ const getSubmitIssues = (
 const isNotFound = (error: unknown): boolean => (error as IHttpFetchError).response?.status === 404;
 
 const ignoreValidationErrors = (): void => {};
+
+/** A required checkbox counts as filled only when it is checked. */
+const hasUncheckedRequiredBoolean = (schema: RJSFSchema, data: unknown): boolean => {
+  if (schema.type !== 'object' || !schema.properties) {
+    return false;
+  }
+  const values = data && typeof data === 'object' ? (data as Record<string, unknown>) : {};
+  const required = new Set(schema.required ?? []);
+  return Object.entries(schema.properties).some(([name, property]) => {
+    if (!property || typeof property === 'boolean') {
+      return false;
+    }
+    if (property.type === 'boolean' && required.has(name)) {
+      return values[name] !== true;
+    }
+    return property.type === 'object' && hasUncheckedRequiredBoolean(property, values[name]);
+  });
+};
 
 const componentStyles = {
   page: ({ euiTheme }: UseEuiTheme) =>
@@ -136,7 +155,16 @@ export const PageApp = ({ http, page }: { http: HttpSetup; page: WorkflowPageRef
   const validator = useMemo(() => new PageFormValidator(inputs), [inputs]);
   const uiSchema = useMemo(() => toFormUiSchema(inputs, definition?.ui), [inputs, definition?.ui]);
 
-  const formContext = useMemo<PageFormContext>(() => ({ isSubmitting }), [isSubmitting]);
+  const canSubmit = useMemo(() => {
+    const { errors } = validator.validateFormData(formData, schema);
+    const missingRequired = errors.some((error) => error.message === PAGE_INPUT_REQUIRED_MESSAGE);
+    // A required checkbox is filled only when it is checked. `false` still satisfies the schema.
+    return !missingRequired && !hasUncheckedRequiredBoolean(schema, formData);
+  }, [validator, formData, schema]);
+  const formContext = useMemo<PageFormContext>(
+    () => ({ isSubmitting, canSubmit }),
+    [isSubmitting, canSubmit]
+  );
 
   const onSubmit = useCallback(
     async ({ formData: submitted }: IChangeEvent<PageFormData>) => {

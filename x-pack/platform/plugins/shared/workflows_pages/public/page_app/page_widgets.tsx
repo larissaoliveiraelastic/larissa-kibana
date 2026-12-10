@@ -286,6 +286,7 @@ export const JsonObjectField = ({
 export const UpDownWidget = ({
   id,
   value,
+  schema,
   placeholder,
   disabled,
   readonly,
@@ -295,22 +296,41 @@ export const UpDownWidget = ({
   onChange,
   onBlur,
   onFocus,
-}: WidgetProps) => (
-  <EuiFieldNumber
-    id={id}
-    value={typeof value === 'number' ? value : ''}
-    placeholder={placeholder}
-    disabled={disabled || readonly}
-    autoFocus={autofocus}
-    isInvalid={isInvalid(rawErrors)}
-    fullWidth
-    onChange={(event) =>
-      onChange(event.target.value === '' ? options.emptyValue : Number(event.target.value))
-    }
-    onBlur={(event) => onBlur(id, event.target.value)}
-    onFocus={(event) => onFocus(id, event.target.value)}
-  />
-);
+}: WidgetProps) => {
+  const minimum = typeof schema.minimum === 'number' ? schema.minimum : undefined;
+  const maximum = typeof schema.maximum === 'number' ? schema.maximum : undefined;
+  return (
+    <EuiFieldNumber
+      id={id}
+      value={typeof value === 'number' ? value : ''}
+      placeholder={placeholder}
+      min={minimum}
+      max={maximum}
+      step={typeof schema.multipleOf === 'number' ? schema.multipleOf : 1}
+      disabled={disabled || readonly}
+      autoFocus={autofocus}
+      isInvalid={isInvalid(rawErrors)}
+      fullWidth
+      onChange={(event) => {
+        if (event.target.value === '') {
+          onChange(options.emptyValue);
+          return;
+        }
+        const typed = Number(event.target.value);
+        if (Number.isNaN(typed)) {
+          return;
+        }
+        const next = Math.min(
+          maximum ?? typed,
+          Math.max(minimum ?? typed, typed)
+        );
+        onChange(next);
+      }}
+      onBlur={(event) => onBlur(id, event.target.value)}
+      onFocus={(event) => onFocus(id, event.target.value)}
+    />
+  );
+};
 
 /** A slider with a number input, from the field's `minimum` to its `maximum`. */
 export const RangeWidget = ({
@@ -369,6 +389,7 @@ export const SelectWidget = ({
   id,
   label,
   value,
+  placeholder,
   disabled,
   readonly,
   rawErrors,
@@ -383,10 +404,13 @@ export const SelectWidget = ({
       aria-label={label}
       disabled={disabled || readonly}
       isInvalid={isInvalid(rawErrors)}
-      hasNoInitialSelection
+      hasNoInitialSelection={!placeholder}
       fullWidth
       value={selectedIndex >= 0 ? String(selectedIndex) : ''}
-      options={enumOptions.map((option, index) => ({ value: String(index), text: option.label }))}
+      options={[
+        ...(placeholder ? [{ value: '', text: placeholder, disabled: true }] : []),
+        ...enumOptions.map((option, index) => ({ value: String(index), text: option.label })),
+      ]}
       onChange={(event) =>
         onChange(
           event.target.value === ''
