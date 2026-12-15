@@ -9,6 +9,13 @@
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
+import {
+  DESCRIPTION_CARD_NODE_HEIGHT,
+  DESCRIPTION_CARD_NODE_WIDTH,
+  DIVIDED_CARD_WIDTH,
+  SETTINGS_TO_FLOW_GAP,
+  dividedCardHeight,
+} from './build_settings_nodes';
 import { WorkflowGraphCanvasWithoutProvider } from './workflow_graph_canvas';
 
 // Mutable state driving the mocked React Flow store. `let mock*` names are the
@@ -415,6 +422,74 @@ describe('WorkflowGraphCanvas home framing uses the trigger rank', () => {
       { id: 'trigger', type: 'trigger', position: { x: 0, y: 0 }, width: 200, height: 64, data: {} },
       { id: 'step1', type: 'step', position: { x: 0, y: 150 }, width: 200, height: 64, data: {} }
     );
+  });
+});
+
+describe('WorkflowGraphCanvas Reset zoom frames the description card', () => {
+  beforeEach(() => {
+    mockStoreWidth = 0;
+    mockStoreHeight = 0;
+    mockNodesInitialized = false;
+    mockCapturedOnInit = undefined;
+  });
+
+  // Trigger sits at y=0. The description card is placed above it. A 1200×900
+  // canvas at zoom 1 puts that card's top 80px under the viewport top.
+  const expectCardFrame = (minY: number, centerX: number) => {
+    const instance = makeInstance();
+    measureCanvas();
+    return { instance, y: minY + 900 / 2 - 80, x: centerX };
+  };
+
+  it('frames the divided description card instead of the trigger', () => {
+    const description = 'Reads the first alert, looks up the host, and writes a short enrichment note.';
+    const tags = ['detection', 'design'];
+    const height = dividedCardHeight(description, tags);
+    const minY = 0 - SETTINGS_TO_FLOW_GAP - height;
+    const centerX = 0 + 200 / 2;
+    const { instance, x, y } = expectCardFrame(minY, centerX);
+    const settingsNodes = {
+      workflowName: 'Enrich an alert',
+      constantsCount: 2,
+      outputsCount: 1,
+      description,
+      tags,
+      groupTitle: 'divided' as const,
+    };
+    const { rerender } = render(
+      <WorkflowGraphCanvasWithoutProvider {...baseProps} showZoomControls settingsNodes={settingsNodes} />
+    );
+    act(() => mockCapturedOnInit!(instance));
+    rerender(
+      <WorkflowGraphCanvasWithoutProvider {...baseProps} showZoomControls settingsNodes={settingsNodes} />
+    );
+
+    expect(instance.setCenter).toHaveBeenCalledWith(x, y, { zoom: 1, duration: 0 });
+    // The card is centered on the trigger, so this is the card center, not the trigger top.
+    expect(x).toBe(-180 + DIVIDED_CARD_WIDTH / 2);
+  });
+
+  it('frames the single description card instead of the trigger', () => {
+    const minY = 0 - SETTINGS_TO_FLOW_GAP - DESCRIPTION_CARD_NODE_HEIGHT;
+    const centerX = 0 + 200 / 2;
+    const { instance, x, y } = expectCardFrame(minY, centerX);
+    const settingsNodes = {
+      workflowName: 'Enrich an alert',
+      constantsCount: 0,
+      outputsCount: 0,
+      description: 'A note',
+      cardLayout: 'description' as const,
+    };
+    const { rerender } = render(
+      <WorkflowGraphCanvasWithoutProvider {...baseProps} showZoomControls settingsNodes={settingsNodes} />
+    );
+    act(() => mockCapturedOnInit!(instance));
+    rerender(
+      <WorkflowGraphCanvasWithoutProvider {...baseProps} showZoomControls settingsNodes={settingsNodes} />
+    );
+
+    expect(instance.setCenter).toHaveBeenCalledWith(x, y, { zoom: 1, duration: 0 });
+    expect(x).toBe((200 - DESCRIPTION_CARD_NODE_WIDTH) / 2 + DESCRIPTION_CARD_NODE_WIDTH / 2);
   });
 });
 

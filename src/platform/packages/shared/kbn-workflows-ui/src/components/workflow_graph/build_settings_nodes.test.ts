@@ -12,6 +12,8 @@ import {
   buildWorkflowSettingsNodes,
   DATA_CARD_HEIGHT,
   DATA_CARD_WIDTH,
+  DIVIDED_CARD_WIDTH,
+  dividedCardHeight,
   DESCRIPTION_CARD_NODE_HEIGHT,
   DESCRIPTION_CARD_NODE_WIDTH,
   SETTINGS_COMPACT_HEIGHT,
@@ -234,5 +236,54 @@ describe('buildWorkflowSettingsNodes', () => {
       count: 3,
       rows: [{ name: 'summary', value: 'string' }],
     });
+  });
+
+  it('builds one divided Workflow data card when groupTitle is divided', () => {
+    const nodes = buildWorkflowSettingsNodes([triggerAt(0, 200)], 'TB', {
+      workflowName: 'Demo',
+      constantsCount: 4,
+      outputsCount: 3,
+      tags: ['security', 'endpoint', 'response'],
+      constantsPreview: [{ name: 'logs_index', value: 'logs-endpoint.*' }],
+      outputsPreview: [{ name: 'removed_count', value: 'number' }],
+      groupTitle: 'divided',
+      selectedKind: 'constants',
+    });
+
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0]).toMatchObject({
+      id: 'settings:divided',
+      type: 'settingsDivided',
+      width: DIVIDED_CARD_WIDTH,
+      height: dividedCardHeight('', ['security', 'endpoint', 'response']),
+      data: {
+        workflowName: 'Demo',
+        constantsCount: 4,
+        outputsCount: 3,
+        tags: ['security', 'endpoint', 'response'],
+        constantsPreview: [{ name: 'logs_index', value: 'logs-endpoint.*' }],
+        outputsPreview: [{ name: 'removed_count', value: 'number' }],
+        selectedKind: 'constants',
+      },
+    });
+  });
+
+  it('ends the divided card at the footer, one description line shorter than two', () => {
+    const tags = ['detection', 'design'];
+    const oneLine = 'Reads the first alert, looks up the host, and writes a short enrichment note.';
+    const twoLines =
+      'Sends an incident note to the response channel when an analyst runs the workflow.';
+    const heightFor = (description: string) =>
+      buildWorkflowSettingsNodes([triggerAt(0, 200)], 'TB', {
+        workflowName: 'Demo',
+        constantsCount: 1,
+        outputsCount: 1,
+        description,
+        tags,
+        groupTitle: 'divided',
+      })[0].height;
+
+    expect(heightFor(oneLine)).toBe(146);
+    expect(heightFor(twoLines)).toBe(166);
   });
 });

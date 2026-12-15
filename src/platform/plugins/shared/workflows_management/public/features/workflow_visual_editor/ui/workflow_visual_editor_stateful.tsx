@@ -62,6 +62,12 @@ import {
   type WorkflowSettingsBPanelKind,
 } from './workflow_settings_b_panel';
 import { type WorkflowSettingsCardPanelMode } from './workflow_settings_card_panel';
+import type { WorkflowRunAsMode } from './workflow_run_as_section';
+import {
+  getRunAsModeLabel,
+  getServiceAccountName,
+  useWorkflowOwnerName,
+} from './workflow_run_as_section';
 import { WorkflowSettingsDPanel } from './workflow_settings_d_panel';
 import { WorkflowSettingsCSurface } from './workflow_settings_c_surface';
 import { WorkflowSettingsSurfaceSwitcher } from './workflow_settings_surface_switcher';
@@ -313,6 +319,9 @@ export const WorkflowVisualEditorStateful: React.FC<WorkflowVisualEditorStateful
   const [settingsBKind, setSettingsBKind] = useState<
     WorkflowSettingsBPanelKind | WorkflowSettingsCardPanelMode | 'settings' | null
   >(null);
+  const [runAsMode, setRunAsMode] = useState<WorkflowRunAsMode>('owner');
+  const [serviceAccountId, setServiceAccountId] = useState<string>('');
+  const ownerName = useWorkflowOwnerName();
   const [canvasHeight, setCanvasHeight] = useState(0);
   const [configPanelDirty, setConfigPanelDirty] = useState(false);
   /** When set, a discard confirm is open before navigating to this step id (null = deselect). */
@@ -457,6 +466,21 @@ export const WorkflowVisualEditorStateful: React.FC<WorkflowVisualEditorStateful
             outputsPreview: settingsSnapshot.outputsPreview,
             description: typeof workflow?.description === 'string' ? workflow.description : '',
             tags: Array.isArray(workflow?.tags) ? workflow.tags : [],
+            runAs:
+              settingsSurfaceVariant === 'g'
+                ? {
+                    mode: getRunAsModeLabel(runAsMode),
+                    detail:
+                      runAsMode === 'owner'
+                        ? ownerName
+                        : runAsMode === 'serviceAccount'
+                          ? getServiceAccountName(serviceAccountId) ??
+                            i18n.translate('workflows.runAsSettings.cardNoServiceAccount', {
+                              defaultMessage: 'Not selected',
+                            })
+                          : undefined,
+                  }
+                : undefined,
             selectedKind: settingsBKind ?? undefined,
             cardLayout:
               isDescriptionCardSettingsSurface(settingsSurfaceVariant)
@@ -468,7 +492,14 @@ export const WorkflowVisualEditorStateful: React.FC<WorkflowVisualEditorStateful
                 : settingsSurfaceVariant === 'a'
                   ? 'zoomCluster'
                   : 'top',
-            groupTitle: settingsSurfaceVariant === 'e' ? 'data' : 'settings',
+            groupTitle:
+              settingsSurfaceVariant === 'f' ||
+              settingsSurfaceVariant === 'g' ||
+              settingsSurfaceVariant === 'h'
+                ? 'divided'
+                : settingsSurfaceVariant === 'e'
+                  ? 'data'
+                  : 'settings',
           }
         : undefined,
     [
@@ -481,6 +512,9 @@ export const WorkflowVisualEditorStateful: React.FC<WorkflowVisualEditorStateful
       settingsBNodeLayout,
       workflow?.description,
       workflow?.tags,
+      runAsMode,
+      ownerName,
+      serviceAccountId,
     ]
   );
 
@@ -1211,7 +1245,49 @@ export const WorkflowVisualEditorStateful: React.FC<WorkflowVisualEditorStateful
           />
         </CanvasConfigPanelShell>
       )}
-      {(isCanvasNodeSettingsSurface(settingsSurfaceVariant) ||
+      {(settingsSurfaceVariant === 'g' || settingsSurfaceVariant === 'h') &&
+      (settingsBKind === 'info' ||
+        settingsBKind === 'constants' ||
+        settingsBKind === 'outputs') ? (
+        <CanvasConfigPanelShell
+          width={panelWidth}
+          onWidthChange={setStoredPanelWidth}
+          canvasWidth={canvasWidth}
+          data-test-subj={
+            settingsSurfaceVariant === 'h'
+              ? 'workflowSettingsHPanelContainer'
+              : 'workflowSettingsGPanelContainer'
+          }
+        >
+          <WorkflowSettingsDPanel
+            key={settingsBKind}
+            readOnly={!canEdit}
+            onClose={closeSettingsBPanel}
+            title={(workflowName ?? workflow?.name ?? '').trim()}
+            firstTabLabel={settingsSurfaceVariant === 'g' ? 'general' : 'description'}
+            runAs={
+              settingsSurfaceVariant === 'g'
+                ? {
+                    mode: runAsMode,
+                    onModeChange: setRunAsMode,
+                    ownerName,
+                    serviceAccountId,
+                    onServiceAccountChange: setServiceAccountId,
+                  }
+                : undefined
+            }
+            sectionLayout={settingsSurfaceVariant === 'h' ? 'collapses' : 'tabs'}
+            initialTab={
+              settingsBKind === 'constants' || settingsBKind === 'outputs'
+                ? settingsBKind
+                : 'general'
+            }
+          />
+        </CanvasConfigPanelShell>
+      ) : null}
+      {settingsSurfaceVariant !== 'g' &&
+      settingsSurfaceVariant !== 'h' &&
+      (isCanvasNodeSettingsSurface(settingsSurfaceVariant) ||
         isDescriptionCardSettingsSurface(settingsSurfaceVariant)) &&
       (settingsBKind === 'info' ||
         settingsBKind === 'constants' ||

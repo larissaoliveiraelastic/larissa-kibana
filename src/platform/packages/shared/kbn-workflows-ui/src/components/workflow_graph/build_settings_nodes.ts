@@ -28,6 +28,42 @@ export const DATA_GROUP_HEADER_HEIGHT = 24;
 export const DATA_CARD_WIDTH = 272;
 export const DATA_CARD_HEIGHT = 126;
 
+/** Option F: one Workflow data card. Name, description, and tags sit above Constants and Outputs. */
+export const DIVIDED_CARD_WIDTH = 560;
+
+/**
+ * Height of the Option F card, matched to the CSS in
+ * workflow_graph_settings_divided_card.tsx. Tags sit on the title row.
+ * The description is one line, so the card stays short.
+ */
+export function dividedCardHeight(
+  description: string | undefined,
+  _tags?: readonly string[] | undefined,
+  hasRunAs = false
+): number {
+  const border = 2;
+  const padTop = 12;
+  const titleRow = 24;
+  const gap = 8;
+  const runAsGap = 4;
+  const line = 20;
+  const padBottom = 8;
+  const footer = 44;
+  const text = (description ?? '').replace(/\s+/g, ' ').trim();
+  let info = padTop + titleRow;
+  if (text) info += gap + line + (hasRunAs ? runAsGap : 0);
+  else info += gap;
+  if (hasRunAs) info += line;
+  info += padBottom;
+  return border + info + footer;
+}
+
+/** The Run as line on the Option F card, for example "Owner · elastic". */
+export interface WorkflowSettingsRunAsSummary {
+  readonly mode: string;
+  readonly detail?: string;
+}
+
 /** Gap from the settings group to the trigger row (tighter than WORKFLOW_RANK_SEP). */
 export const SETTINGS_TO_FLOW_GAP = 100;
 
@@ -59,12 +95,14 @@ export interface WorkflowSettingsNodesInput {
    * `none` hides it when settings open from somewhere else.
    */
   readonly settingsChromePlacement?: 'top' | 'zoomCluster' | 'none';
-  /** Option E titles the group “Workflow data” and uses the preview cards. */
-  readonly groupTitle?: 'settings' | 'data';
+  /** Option E uses separate preview cards. Option F is one divided card. */
+  readonly groupTitle?: 'settings' | 'data' | 'divided';
   /** First constants shown on the Option E card. The count badge uses `constantsCount`. */
   readonly constantsPreview?: readonly { readonly name: string; readonly value: string }[];
   /** First outputs shown on the Option E card. `value` is the output type. */
   readonly outputsPreview?: readonly { readonly name: string; readonly value: string }[];
+  /** Option F shows this under the description. */
+  readonly runAs?: WorkflowSettingsRunAsSummary;
 }
 
 interface SettingsNodeSpec {
@@ -168,6 +206,46 @@ export function buildWorkflowSettingsNodes(
       : layoutNodes.filter((n) => n.type === 'step' || n.type === 'trigger');
   const extent = nodeExtent(anchors.length > 0 ? anchors : layoutNodes);
   if (!extent) return [];
+
+  if (input.groupTitle === 'divided') {
+    const width = DIVIDED_CARD_WIDTH;
+    const height = dividedCardHeight(input.description, input.tags, Boolean(input.runAs));
+    let x: number;
+    let y: number;
+    if (direction === 'LR') {
+      const bandMidY = (extent.minY + extent.maxY) / 2;
+      x = extent.minX - SETTINGS_TO_FLOW_GAP - width;
+      y = bandMidY - height / 2;
+    } else {
+      const bandMidX = (extent.minX + extent.maxX) / 2;
+      y = extent.minY - SETTINGS_TO_FLOW_GAP - height;
+      x = bandMidX - width / 2;
+    }
+    return [
+      {
+        id: 'settings:divided',
+        type: 'settingsDivided',
+        position: { x, y },
+        width,
+        height,
+        draggable: false,
+        selectable: false,
+        connectable: false,
+        className: 'nopan',
+        data: {
+          workflowName: input.workflowName,
+          description: input.description ?? '',
+          tags: input.tags ?? [],
+          constantsCount: input.constantsCount,
+          outputsCount: input.outputsCount,
+          constantsPreview: input.constantsPreview ?? [],
+          outputsPreview: input.outputsPreview ?? [],
+          selectedKind: input.selectedKind,
+          runAs: input.runAs,
+        },
+      },
+    ];
+  }
 
   const specs = settingsNodeSpecs(input);
   const cardLayout = input.cardLayout ?? 'row';

@@ -80,6 +80,7 @@ import {
 import { WorkflowGraphForeachGroupNode } from './workflow_graph_foreach_group_node';
 import { WorkflowGraphNode } from './workflow_graph_node';
 import { WorkflowGraphPendingNode } from './workflow_graph_pending_node';
+import { WorkflowGraphSettingsDividedCard } from './workflow_graph_settings_divided_card';
 import { WorkflowGraphSettingsGroupNode } from './workflow_graph_settings_group_node';
 import { WorkflowGraphSettingsDescriptionCard } from './workflow_graph_settings_description_card';
 import { WorkflowGraphSettingsNode } from './workflow_graph_settings_node';
@@ -138,6 +139,7 @@ const NODE_TYPES: NodeTypes = {
   trigger: WorkflowGraphNode,
   settings: WorkflowGraphSettingsNode,
   settingsCard: WorkflowGraphSettingsDescriptionCard,
+  settingsDivided: WorkflowGraphSettingsDividedCard,
   settingsGroup: WorkflowGraphSettingsGroupNode,
   foreachGroup: WorkflowGraphForeachGroupNode,
   bypassLane: WorkflowGraphBypassLaneNode,
@@ -205,26 +207,30 @@ const boundsFromNodes = (nodes: readonly Node[]): GraphBounds | undefined => {
   return { minX, minY, maxX, maxY, centerX: (minX + maxX) / 2, centerY: (minY + maxY) / 2 };
 };
 
+/** Absolute settings card: the description card, the divided card, or the group. */
+const isSettingsHomeNode = (node: Node): boolean =>
+  node.type === 'settingsGroup' ||
+  node.type === 'settingsCard' ||
+  node.type === 'settingsDivided' ||
+  (node.type === 'settings' && !node.parentId);
+
 /**
- * Home framing uses the trigger row/column so wide downstream branches do not
- * shift triggers away from the center-top (TB) / center-left (LR) landing.
- * Falls back to the full graph when there are no triggers yet.
+ * Home framing uses the description card when the canvas has one, so Reset zoom
+ * lands on that card in every settings option. Without a settings card it uses
+ * the trigger row/column, so wide downstream branches do not pull the trigger
+ * off center-top (TB) / center-left (LR). Falls back to the full graph when
+ * there are no triggers yet.
  */
 const getHomeFrameBounds = (
   nodes: readonly Node[],
   fallback: GraphBounds
 ): GraphBounds => {
-  // Frame the leading rank: settings (when present) + triggers so the home
-  // view keeps both rows in view under TOP_PADDING.
-  // Prefer the settings group (absolute) over child cards (parent-relative).
-  const leading = nodes.filter(
-    (n) =>
-      n.type === 'trigger' ||
-      n.type === 'settingsGroup' ||
-      n.type === 'settingsCard' ||
-      (n.type === 'settings' && !n.parentId)
-  );
-  return boundsFromNodes(leading.length > 0 ? leading : nodes) ?? fallback;
+  const settings = nodes.filter(isSettingsHomeNode);
+  if (settings.length > 0) {
+    return boundsFromNodes(settings) ?? fallback;
+  }
+  const triggers = nodes.filter((n) => n.type === 'trigger');
+  return boundsFromNodes(triggers.length > 0 ? triggers : nodes) ?? fallback;
 };
 
 function CanvasSettingsButton({
@@ -771,6 +777,7 @@ function WorkflowGraphCanvasInner(props: WorkflowGraphCanvasProps) {
       _evt: React.MouseEvent,
       node: { id: string; type?: string; data: Record<string, unknown> }
     ) => {
+      if (node.type === 'settingsDivided') return;
       if (node.type === 'settings' || node.type === 'settingsCard') {
         const kind = node.data?.kind;
         if (
@@ -862,8 +869,8 @@ function WorkflowGraphCanvasInner(props: WorkflowGraphCanvasProps) {
     (workflow?.triggers?.length ?? 0) > 0 || (workflow?.steps?.length ?? 0) > 0;
 
   // Single home-viewport implementation shared by initial centering, direction
-  // changes, and the Reset zoom button. Frames the trigger rank at center-top
-  // (TB) / center-left (LR) — see getHomeFrameBounds + getResetViewTarget.
+  // changes, and the Reset zoom button. Frames the description card when one
+  // is on the canvas, otherwise the trigger rank — see getHomeFrameBounds.
   const applyHomeViewport = useCallback(
     (instance: ReactFlowInstance, duration: number) => {
       if (nodes.length === 0) return;

@@ -9,14 +9,18 @@
 
 /**
  * Prototype options.
- * `b` is Option A: settings nodes on the canvas. It is the default.
- * `e` is Option E: a copy of Option A, until the next change.
+ * `b` is Option A: settings nodes on the canvas.
+ * The Run as prototype button offers only Option A: one card, and a panel with Description, Constants, and Outputs tabs. Variant `g`.
+ * `e` is Option E: Workflow data as three separate cards.
+ * `f` is Option F: one Workflow data card with the name, description, tags, constants, and outputs.
+ * `g` is Option G: the same card as Option F. A click opens one panel with Description, Constants, and Outputs tabs.
+ * `h` is Option H: the same card and click as Option F. The panel separates Description, Constants, and Outputs into collapse items.
  * `card` is Option B: information card on the canvas, plus a separate settings button.
  * `a` is Option C: the same card as Option B. Only the settings button moves, into the zoom controls.
  * `d` is Option D: duplication. Description card, and the header gear opens the settings flyout.
  * `c` stays in the type for older prototype code and is not offered.
  */
-export type WorkflowSettingsSurfaceVariant = 'a' | 'b' | 'c' | 'd' | 'e' | 'card';
+export type WorkflowSettingsSurfaceVariant = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'card';
 
 /** Option B canvas card arrangements. */
 export type WorkflowSettingsBNodeLayout = 'row' | 'vertical' | 'compact';
@@ -36,26 +40,20 @@ export const getWorkflowSettingsSurfaceVariant = (): WorkflowSettingsSurfaceVari
   if (sessionVariant) return sessionVariant;
   try {
     const stored = sessionStorage.getItem(VARIANT_STORAGE_KEY);
-    if (
-      stored === 'b' ||
-      stored === 'e' ||
-      stored === 'card' ||
-      stored === 'a' ||
-      stored === 'd'
-    ) {
+    if (stored === 'g') {
       sessionVariant = stored;
       return stored;
     }
   } catch {
     // sessionStorage unavailable
   }
-  sessionVariant = 'b';
+  sessionVariant = 'g';
   try {
-    sessionStorage.setItem(VARIANT_STORAGE_KEY, 'b');
+    sessionStorage.setItem(VARIANT_STORAGE_KEY, 'g');
   } catch {
     // sessionStorage unavailable
   }
-  return 'b';
+  return 'g';
 };
 
 export const setWorkflowSettingsSurfaceVariant = (next: WorkflowSettingsSurfaceVariant): void => {
@@ -102,10 +100,11 @@ export const setWorkflowSettingsBNodeLayout = (next: WorkflowSettingsBNodeLayout
   notify();
 };
 
-/** Option A and Option E. Settings nodes on the canvas. */
+/** Option A, Option E, Option F, Option G, and Option H. Settings on the canvas. */
 export const isCanvasNodeSettingsSurface = (
   variant: WorkflowSettingsSurfaceVariant
-): boolean => variant === 'b' || variant === 'e';
+): boolean =>
+  variant === 'b' || variant === 'e' || variant === 'f' || variant === 'g' || variant === 'h';
 
 /** Options B, C, and D. All show the description card. */
 export const isDescriptionCardSettingsSurface = (

@@ -142,7 +142,7 @@ export function WorkflowConstantsEditor({
 
   const addButton =
     readOnly || hideInlineAddButton ? null : (
-      <EuiFlexGroup justifyContent="flexEnd" gutterSize="s" responsive={false}>
+      <EuiFlexGroup justifyContent="flexStart" gutterSize="s" responsive={false}>
         <EuiFlexItem grow={false}>
           <EuiButtonEmpty
             size="xs"
@@ -206,8 +206,6 @@ export function WorkflowConstantsEditor({
 
   return (
     <>
-      {addButton}
-      {addButton ? <EuiSpacer size="s" /> : null}
       <SettingsEntryListHost
         fields={fields}
         draftRow={
@@ -235,6 +233,8 @@ export function WorkflowConstantsEditor({
           />
         )}
       />
+      {addButton ? <EuiSpacer size="s" /> : null}
+      {addButton}
 
       {pendingDelete ? (
         <EuiConfirmModal
