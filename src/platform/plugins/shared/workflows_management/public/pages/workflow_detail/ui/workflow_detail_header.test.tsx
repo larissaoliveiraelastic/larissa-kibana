@@ -255,7 +255,7 @@ describe('WorkflowDetailHeader', () => {
     }
   );
 
-  it.each(['a', 'b', 'c', 'card', 'e'] as const)(
+  it.each(['a', 'b', 'c', 'card', 'e', 'f', 'g', 'h'] as const)(
     'hides the header gear for canvas settings surface %s',
     (variant) => {
       setWorkflowSettingsSurfaceVariant(variant);

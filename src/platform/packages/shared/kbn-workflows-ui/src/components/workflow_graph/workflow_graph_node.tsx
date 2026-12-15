@@ -49,6 +49,7 @@ import {
 } from './port_geometry';
 import { WorkflowGraphConnectionPorts } from './workflow_graph_connection_ports';
 import { INSERT_FLASH_MS } from './use_insert_layout_animation';
+import { useNodeHoverLift } from './use_node_hover_lift';
 import { getStepIconType, getTriggerTypeIconType } from '../step_icons';
 
 export interface WorkflowGraphNodeData extends Record<string, unknown> {
@@ -821,6 +822,7 @@ function WorkflowGraphNodeInner(node: NodeProps<Node<WorkflowGraphNodeData>>) {
   // TODO: switch to xxs when available
   // Keep the panel on Border Plain; the shadow mixin otherwise overlays a subdued ring in dark mode.
   const nodeShadow = useEuiShadow('xs', { border: 'none' });
+  const hoverLift = useNodeHoverLift();
   const isTriggerNode = isTrigger || TRIGGER_STEP_TYPES.has(stepType);
   const displayLabel = isTriggerNode ? label : deslugifyStepName(label);
 
@@ -958,6 +960,7 @@ function WorkflowGraphNodeInner(node: NodeProps<Node<WorkflowGraphNodeData>>) {
             },
           },
           nodeShadow,
+          hoverLift,
           flash
             ? {
                 [euiCanAnimate]: {

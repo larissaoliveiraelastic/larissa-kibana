@@ -28,16 +28,6 @@ import {
   type WorkflowSettingsSurfaceVariant,
 } from './workflow_settings_surface_variant';
 
-function OptionLabel({ title, description }: { title: string; description: string }) {
-  const { euiTheme } = useEuiTheme();
-  return (
-    <span>
-      <span css={{ fontWeight: euiTheme.font.weight.bold }}>{title}</span>
-      <span css={{ fontWeight: euiTheme.font.weight.regular }}>{` · ${description}`}</span>
-    </span>
-  );
-}
-
 const SettingsSurfacePrototypeNavControl = () => {
   const { euiTheme } = useEuiTheme();
   const [isOpen, setIsOpen] = useState(false);
@@ -46,10 +36,6 @@ const SettingsSurfacePrototypeNavControl = () => {
   );
   const titleId = useGeneratedHtmlId({ prefix: 'workflowSettingsSurfacePrototype' });
   const radioAId = useGeneratedHtmlId({ prefix: 'settingsSurfaceOptionA' });
-  const radioBId = useGeneratedHtmlId({ prefix: 'settingsSurfaceOptionB' });
-  const radioCId = useGeneratedHtmlId({ prefix: 'settingsSurfaceOptionC' });
-  const radioDId = useGeneratedHtmlId({ prefix: 'settingsSurfaceOptionD' });
-  const radioEId = useGeneratedHtmlId({ prefix: 'settingsSurfaceOptionE' });
 
   useEffect(
     () =>
@@ -109,88 +95,12 @@ const SettingsSurfacePrototypeNavControl = () => {
             >
               <EuiRadio
                 id={radioAId}
-                checked={value === 'b'}
-                onChange={() => setWorkflowSettingsSurfaceVariant('b')}
-                label={
-                  <OptionLabel
-                    title={i18n.translate('workflows.settingsSurface.switcher.optionATitle', {
-                      defaultMessage: 'Option A',
-                    })}
-                    description={i18n.translate(
-                      'workflows.settingsSurface.switcher.optionADescription',
-                      { defaultMessage: 'Settings in the canvas' }
-                    )}
-                  />
-                }
+                checked={value === 'g'}
+                onChange={() => setWorkflowSettingsSurfaceVariant('g')}
+                label={i18n.translate('workflows.settingsSurface.switcher.optionATitle', {
+                  defaultMessage: 'Option A',
+                })}
                 data-test-subj="workflowSettingsSurfaceOptionA"
-              />
-              <EuiRadio
-                id={radioBId}
-                checked={value === 'card'}
-                onChange={() => setWorkflowSettingsSurfaceVariant('card')}
-                label={
-                  <OptionLabel
-                    title={i18n.translate('workflows.settingsSurface.switcher.optionBTitle', {
-                      defaultMessage: 'Option B',
-                    })}
-                    description={i18n.translate(
-                      'workflows.settingsSurface.switcher.optionBDescription',
-                      { defaultMessage: 'Information in the canvas and settings button' }
-                    )}
-                  />
-                }
-                data-test-subj="workflowSettingsSurfaceOptionB"
-              />
-              <EuiRadio
-                id={radioCId}
-                checked={value === 'a'}
-                onChange={() => setWorkflowSettingsSurfaceVariant('a')}
-                label={
-                  <OptionLabel
-                    title={i18n.translate('workflows.settingsSurface.switcher.optionCTitle', {
-                      defaultMessage: 'Option C',
-                    })}
-                    description={i18n.translate(
-                      'workflows.settingsSurface.switcher.optionCDescription',
-                      { defaultMessage: 'Information in the canvas and settings button' }
-                    )}
-                  />
-                }
-                data-test-subj="workflowSettingsSurfaceOptionC"
-              />
-              <EuiRadio
-                id={radioDId}
-                checked={value === 'd'}
-                onChange={() => setWorkflowSettingsSurfaceVariant('d')}
-                label={
-                  <OptionLabel
-                    title={i18n.translate('workflows.settingsSurface.switcher.optionDTitle', {
-                      defaultMessage: 'Option D',
-                    })}
-                    description={i18n.translate(
-                      'workflows.settingsSurface.switcher.optionDDescription',
-                      { defaultMessage: 'Duplication' }
-                    )}
-                  />
-                }
-                data-test-subj="workflowSettingsSurfaceOptionD"
-              />
-              <EuiRadio
-                id={radioEId}
-                checked={value === 'e'}
-                onChange={() => setWorkflowSettingsSurfaceVariant('e')}
-                label={
-                  <OptionLabel
-                    title={i18n.translate('workflows.settingsSurface.switcher.optionETitle', {
-                      defaultMessage: 'Option E',
-                    })}
-                    description={i18n.translate(
-                      'workflows.settingsSurface.switcher.optionEDescription',
-                      { defaultMessage: 'Settings in the canvas' }
-                    )}
-                  />
-                }
-                data-test-subj="workflowSettingsSurfaceOptionE"
               />
             </div>
           </EuiFlyoutBody>
