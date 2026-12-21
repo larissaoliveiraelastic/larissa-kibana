@@ -12,6 +12,8 @@ import {
   EuiConfirmModal,
   EuiFieldNumber,
   EuiFieldText,
+  EuiFlexGroup,
+  EuiFlexItem,
   EuiIcon,
   EuiSwitch,
   EuiText,
@@ -20,7 +22,7 @@ import {
   useEuiTheme,
   useGeneratedHtmlId,
 } from '@elastic/eui';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { stringify as stringifyYaml } from 'yaml';
 import { i18n } from '@kbn/i18n';
 import { MAP_DIRECTIVE } from '@kbn/workflows-extensions/common';
@@ -91,6 +93,61 @@ function YamlOnlyValue({
   );
 }
 
+/**
+ * Optional-field trash, centered on the control. The label sits above that control,
+ * so centering on the whole row would leave the icon at the top of the field.
+ */
+function OptionalFieldRow({
+  children,
+  remove,
+  ...attributes
+}: {
+  children: React.ReactNode;
+  remove: React.ReactNode;
+} & Record<`data-${string}`, string | undefined>) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [marginTop, setMarginTop] = useState(0);
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+
+    const align = () => {
+      const control =
+        root.querySelector('.euiFormRow__fieldWrapper')?.firstElementChild ??
+        root.querySelector('.euiSwitch');
+      const icon = root.querySelector('[data-test-subj^="workflowStepConfigRemoveOptional-"]');
+      if (!(control instanceof HTMLElement) || !(icon instanceof HTMLElement)) return;
+      const rootTop = root.getBoundingClientRect().top;
+      const controlBox = control.getBoundingClientRect();
+      const iconBox = icon.getBoundingClientRect();
+      const desired = controlBox.top - rootTop + (controlBox.height - iconBox.height) / 2;
+      const delta = desired - (iconBox.top - rootTop);
+      setMarginTop((current) => {
+        const next = current + delta;
+        return Math.abs(next - current) < 0.5 ? current : next;
+      });
+    };
+
+    align();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(align);
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={rootRef} className="workflowStepConfigFieldRow" {...attributes}>
+      <EuiFlexGroup gutterSize="s" alignItems="flexStart" responsive={false}>
+        <EuiFlexItem css={{ minWidth: 0 }}>{children}</EuiFlexItem>
+        <EuiFlexItem grow={false}>
+          <div css={{ marginTop }}>{remove}</div>
+        </EuiFlexItem>
+      </EuiFlexGroup>
+    </div>
+  );
+}
+
 export function StepFieldRow({
   field,
   value,
@@ -122,7 +179,9 @@ export function StepFieldRow({
   ) => React.ReactElement;
 }) {
   const { euiTheme } = useEuiTheme();
-  const switchId = useGeneratedHtmlId({ prefix: `workflowStepConfigSwitch-${fieldId(field)}` });
+  const switchId = useGeneratedHtmlId({
+    prefix: `workflowStepConfigSwitch-${fieldId(field)}`,
+  });
   const [accused, setAccused] = useState(
     accuseEmptyRequired && field.required && isEmptyFieldValue(value)
   );
@@ -192,7 +251,13 @@ export function StepFieldRow({
   }, [jsonDraftError, representable, field, value]);
 
   const labelContent = (
-    <span css={{ display: 'inline-flex', alignItems: 'baseline', gap: euiTheme.size.xs }}>
+    <span
+      css={{
+        display: 'inline-flex',
+        alignItems: 'baseline',
+        gap: euiTheme.size.xs,
+      }}
+    >
       <span>{field.label}</span>
       {showYamlKeyHint ? (
         <EuiText
@@ -212,25 +277,6 @@ export function StepFieldRow({
       <FieldDescriptionIconSlot />
     </span>
   );
-
-  const removeExpandedCss = {
-    width: 18,
-    minWidth: 18,
-    opacity: 1,
-    marginInlineStart: 6,
-  };
-  const removeExpandCss = {
-    width: 0,
-    minWidth: 0,
-    opacity: 0,
-    overflow: 'hidden' as const,
-    marginInlineStart: 0,
-    transition: 'width 140ms ease, opacity 140ms ease, margin 140ms ease',
-    '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
-    '&:hover': { color: euiTheme.colors.textDanger },
-    // Always focusable; expand on own focus the same way row hover does.
-    '&:focus, &:focus-visible': removeExpandedCss,
-  };
 
   const handleSourceChange = (next: ValueSource) => {
     if (next === 'data') {
@@ -280,7 +326,9 @@ export function StepFieldRow({
   // entries (after a confirmation when there are some); anything else is one more entry, written
   // as text because that is what an entry of a text list is.
   const [pendingWholeList, setPendingWholeList] = useState<string | undefined>();
-  const wholeListModalId = useGeneratedHtmlId({ prefix: 'workflowStepConfigWholeListModal' });
+  const wholeListModalId = useGeneratedHtmlId({
+    prefix: 'workflowStepConfigWholeListModal',
+  });
   const handleEntryPick = (token: string) => {
     const picked = parseWholeReference(token);
     if (!picked) return;
@@ -362,39 +410,30 @@ export function StepFieldRow({
   );
 
   const removeControl = onRemove ? (
-    <span
-      css={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        // Expand ✕ on row hover / own focus.
-        '.workflowStepConfigFieldRow:hover &, &:focus-within': {
-          '[data-remove-field]': removeExpandedCss,
-        },
-      }}
-    >
-      <EuiToolTip content={removeLabel} disableScreenReaderOutput>
-        <EuiButtonIcon
-          iconType="cross"
-          size="xs"
-          color="text"
-          aria-label={removeLabel}
-          onClick={onRemove}
-          data-remove-field=""
-          data-test-subj={`workflowStepConfigRemoveOptional-${fieldId(field)}`}
-          css={removeExpandCss}
-        />
-      </EuiToolTip>
-    </span>
+    <EuiToolTip content={removeLabel} disableScreenReaderOutput>
+      <EuiButtonIcon
+        iconType="trash"
+        color="danger"
+        aria-label={removeLabel}
+        onClick={onRemove}
+        data-test-subj={`workflowStepConfigRemoveOptional-${fieldId(field)}`}
+      />
+    </EuiToolTip>
   ) : undefined;
 
-  // "Optional" sits right after the label; the remove ✕ and the Fixed | Data switch take the far side.
-  const labelAppend =
-    removeControl || sourceToggle ? (
-      <span css={{ display: 'inline-flex', alignItems: 'center', gap: euiTheme.size.xs }}>
-        {removeControl}
-        {sourceToggle}
-      </span>
-    ) : undefined;
+  // "Optional" stays with the label. The trash sits beside the control, not in the label.
+  const labelAppend = sourceToggle;
+
+  const wrapRow = (child: React.ReactElement) =>
+    removeControl ? (
+      <OptionalFieldRow remove={removeControl} {...rowAttributes}>
+        {child}
+      </OptionalFieldRow>
+    ) : (
+      <div className="workflowStepConfigFieldRow" {...rowAttributes}>
+        {child}
+      </div>
+    );
 
   const fixedOnlyHint = i18n.translate('workflows.stepConfigPanel.fixedOnlyHint', {
     defaultMessage: 'Read exactly as typed. Not a template.',
@@ -411,60 +450,54 @@ export function StepFieldRow({
       : undefined;
 
   if (!representable) {
-    return (
-      <div className="workflowStepConfigFieldRow" {...rowAttributes}>
-        <StepValidatedFormRow
-          label={labelContent}
-          labelAppend={labelAppend}
-          helpText={helpText}
-          isInvalid={false}
+    return wrapRow(
+      <StepValidatedFormRow
+        label={labelContent}
+        labelAppend={labelAppend}
+        helpText={helpText}
+        isInvalid={false}
+        fullWidth
+        display="row"
+      >
+        <EuiFieldText
+          compressed
           fullWidth
-          display="row"
-        >
-          <EuiFieldText
-            compressed
-            fullWidth
-            readOnly
-            value={stringifyYaml(value).trim()}
-            data-test-subj={`${testSubj}-readonly`}
-          />
-        </StepValidatedFormRow>
-      </div>
+          readOnly
+          value={stringifyYaml(value).trim()}
+          data-test-subj={`${testSubj}-readonly`}
+        />
+      </StepValidatedFormRow>
     );
   }
 
   if (field.kind === 'boolean') {
     if (source === 'data') {
-      return (
-        <div className="workflowStepConfigFieldRow" {...rowAttributes}>
-          <StepValidatedFormRow
-            label={labelContent}
-            labelAppend={labelAppend}
-            description={description}
-            helpText={helpText}
-            isInvalid={isInvalid}
-            error={errorMessage}
-            fullWidth
-            display="row"
-          >
-            {renderDataBox({ onExpand: expandFromData })}
-          </StepValidatedFormRow>
-        </div>
+      return wrapRow(
+        <StepValidatedFormRow
+          label={labelContent}
+          labelAppend={labelAppend}
+          description={description}
+          helpText={helpText}
+          isInvalid={isInvalid}
+          error={errorMessage}
+          fullWidth
+          display="row"
+        >
+          {renderDataBox({ onExpand: expandFromData })}
+        </StepValidatedFormRow>
       );
     }
 
     // This row has no label row to hold an icon, so its description always stays under it.
     const switchHelpText = [description, helpText].filter(Boolean).join(' ');
-    return (
+    return wrapRow(
       <div
-        className="workflowStepConfigFieldRow"
         css={{
           display: 'flex',
           flexDirection: 'column',
           rowGap: euiTheme.size.xs,
         }}
         data-test-subj={`${testSubj}-row`}
-        {...rowAttributes}
       >
         <div
           css={{
@@ -496,7 +529,6 @@ export function StepFieldRow({
               aria-describedby={switchHelpText ? `${switchId}-help` : undefined}
               data-test-subj={testSubj}
             />
-            {removeControl}
           </div>
           {sourceToggle}
         </div>
@@ -519,12 +551,6 @@ export function StepFieldRow({
     fullWidth: true,
     display: 'row' as const,
   };
-
-  const wrapRow = (child: React.ReactElement) => (
-    <div className="workflowStepConfigFieldRow" {...rowAttributes}>
-      {child}
-    </div>
-  );
 
   const codeField: StepFormField = field.kind === 'list' ? asJsonField(field) : field;
 
@@ -694,7 +720,12 @@ export function StepFieldRow({
                 />
               ) : (
                 <CodeField
-                  field={{ ...field, kind: 'code', language: 'json', label: cell.ariaLabel }}
+                  field={{
+                    ...field,
+                    kind: 'code',
+                    language: 'json',
+                    label: cell.ariaLabel,
+                  }}
                   value={cell.value}
                   catalog={referenceCatalog}
                   onChange={cell.onChange}
@@ -756,16 +787,32 @@ export function StepFieldRow({
           fullWidth
           display="row"
         >
-          <div css={{ display: 'flex', flexDirection: 'column', gap: euiTheme.size.xs }}>
+          <div
+            css={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: euiTheme.size.xs,
+            }}
+          >
             {branchesArray.map((branch, idx) => (
-              <div key={idx} css={{ display: 'flex', alignItems: 'center', gap: euiTheme.size.s }}>
+              <div
+                key={idx}
+                css={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: euiTheme.size.s,
+                }}
+              >
                 <EuiFieldText
                   compressed
                   fullWidth
                   value={branch.name !== undefined ? String(branch.name) : ''}
                   placeholder={i18n.translate(
                     'workflows.stepConfigPanel.parallelBranches.branchPlaceholder',
-                    { defaultMessage: 'branch {number}', values: { number: idx + 1 } }
+                    {
+                      defaultMessage: 'branch {number}',
+                      values: { number: idx + 1 },
+                    }
                   )}
                   isInvalid={isInvalid}
                   onChange={(e) => {

@@ -50,7 +50,7 @@ const RADIO_WIDGET = 'radio';
 /** The widgets the builder writes for an answer type. Every other answer type writes none (the renderer's default). */
 const ANSWER_WIDGET: Partial<Record<FormAnswerType, string>> = {
   long_text: 'textarea',
-  yes_no: 'toggle',
+  yes_no: 'radio',
 };
 const BASE_TYPE: Record<FormAnswerType, SchemaPropertyType> = {
   short_text: 'string',

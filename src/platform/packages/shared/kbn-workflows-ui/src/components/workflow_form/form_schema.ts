@@ -97,8 +97,9 @@ const defaultWidgetFor = (schema: JSONSchema7): Widget | undefined => {
     return SelectWidget;
   }
   switch (schema.type) {
+    // Yes and No under the question: a checkbox would repeat the question as its own label.
     case 'boolean':
-      return CheckboxWidget;
+      return RadioWidget;
     case 'number':
     case 'integer':
       return UpDownWidget;

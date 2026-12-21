@@ -30,7 +30,7 @@ export interface WorkflowFormProps {
   onChange: (formData: WorkflowFormData) => void;
   /** Called with the validated values. */
   onSubmit?: (formData: WorkflowFormData) => void;
-  /** An author's preview: fields work, but the submit button is disabled. */
+  /** An author's preview: fields and submit work as in the real form, but nothing is sent. */
   isPreview?: boolean;
   isSubmitting?: boolean;
   /** Per-field errors from the server, to show next to the fields. */
@@ -83,9 +83,9 @@ export const WorkflowFormContent = ({
       templates={pageTemplates}
       extraErrors={serverErrors}
       onChange={({ formData: changed }: IChangeEvent<WorkflowFormData>) => onChange(changed ?? {})}
-      onSubmit={({ formData: submitted }: IChangeEvent<WorkflowFormData>) =>
-        onSubmit?.(submitted ?? {})
-      }
+      onSubmit={({ formData: submitted }: IChangeEvent<WorkflowFormData>) => {
+        if (!isPreview) onSubmit?.(submitted ?? {});
+      }}
       // The fields show the errors. Without a handler, RJSF logs each failed check.
       onError={ignoreValidationErrors}
       disabled={isSubmitting}
@@ -93,8 +93,12 @@ export const WorkflowFormContent = ({
       showErrorList={false}
       focusOnFirstError
       noHtml5Validate
-      // A `const` choice is an option, not a default: start with nothing selected.
-      experimental_defaultFormStateBehavior={{ constAsDefaults: 'never' }}
+      // A `const` choice is an option, not a default: start with nothing selected. A required
+      // yes / no starts unanswered too, so No is a choice the person makes.
+      experimental_defaultFormStateBehavior={{
+        constAsDefaults: 'never',
+        requiredBooleanDefault: 'skip',
+      }}
       omitExtraData
       liveOmit
     />

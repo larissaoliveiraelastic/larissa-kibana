@@ -187,9 +187,9 @@ describe('form definition model', () => {
       });
     });
 
-    it('writes a toggle for yes/no', () => {
+    it('writes Yes and No options for yes/no', () => {
       const field = applyAnswerType(question({}), 'yes_no');
-      expect(field).toMatchObject({ type: 'boolean', ui: { 'ui:widget': 'toggle' } });
+      expect(field).toMatchObject({ type: 'boolean', ui: { 'ui:widget': 'radio' } });
     });
 
     it('seeds the choices of a choice question and clears them when it stops being one', () => {

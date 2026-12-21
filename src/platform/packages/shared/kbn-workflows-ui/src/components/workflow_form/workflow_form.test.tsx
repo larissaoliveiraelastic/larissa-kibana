@@ -48,6 +48,38 @@ describe('WorkflowForm', () => {
     expect(screen.getByText('Required')).toBeInTheDocument();
   });
 
+  it('asks a yes / no question once, with Yes and No as the answers', async () => {
+    const { onChange } = renderForm({
+      schema: {
+        properties: { approved: { type: 'boolean', title: 'Do you approve?' } },
+        required: ['approved'],
+      } as FormInputs,
+    });
+
+    expect(await screen.findByRole('radio', { name: 'Yes' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'No' })).toBeInTheDocument();
+    expect(screen.getAllByText('Do you approve?')).toHaveLength(1);
+    // Nothing is picked for the person: the answer is theirs to give.
+    expect(screen.getByRole('radio', { name: 'Yes' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'No' })).not.toBeChecked();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'No' }));
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ approved: false }));
+  });
+
+  it('does not submit a required yes / no that has no answer', async () => {
+    const { onSubmit } = renderForm({
+      schema: {
+        properties: { approved: { type: 'boolean', title: 'Do you approve?' } },
+        required: ['approved'],
+      } as FormInputs,
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Yes' })).toBeInTheDocument());
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it('uses the ui hint to pick the widget', async () => {
     renderForm({ ui: { notes: { 'ui:widget': 'textarea' } } });
 
@@ -87,10 +119,24 @@ describe('WorkflowForm', () => {
     );
   });
 
-  it('shows a disabled submit button in a preview', async () => {
-    renderForm({ isPreview: true });
+  it('checks the answers on submit in a preview, and sends nothing', async () => {
+    const { onSubmit } = renderForm({ isPreview: true });
 
-    expect(await screen.findByRole('button', { name: 'Submit' })).toBeDisabled();
+    const submit = await screen.findByRole('button', { name: 'Submit' });
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+
+    expect(await screen.findByText('This field is required')).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing from a preview, also when every answer is given', async () => {
+    const { onSubmit } = renderForm({ isPreview: true, formData: { severity: 'high' } });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit' }));
+
+    await waitFor(() => expect(screen.queryByText('This field is required')).toBeNull());
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it('shows an enabled submit button by default', async () => {

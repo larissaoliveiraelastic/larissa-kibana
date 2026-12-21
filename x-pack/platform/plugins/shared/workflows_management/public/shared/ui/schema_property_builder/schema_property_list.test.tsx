@@ -298,7 +298,7 @@ describe('SchemaPropertyList', () => {
       renderForm();
 
       expect(screen.getByTestId('schemaProperty-label-host')).toHaveValue('Host');
-      expect(screen.getByTestId('schemaProperty-answer-host')).toHaveValue('short_text');
+      expect(screen.getByTestId('schemaProperty-answer-host')).toHaveTextContent('Short text');
       expect(screen.queryByTestId('schemaProperty-type-host')).not.toBeInTheDocument();
       expect(screen.queryByTestId('schemaProperty-hasDefault-host')).not.toBeInTheDocument();
     });
@@ -330,12 +330,30 @@ describe('SchemaPropertyList', () => {
       ]);
     });
 
-    it('changing the answer to Yes / No writes a boolean with a toggle', async () => {
+    it('changing the answer to Yes / No writes a boolean with Yes and No options', async () => {
       const onChange = renderForm();
-      await userEvent.selectOptions(screen.getByTestId('schemaProperty-answer-host'), 'yes_no');
+      await userEvent.click(screen.getByTestId('schemaProperty-answer-host'));
+      await userEvent.click(screen.getByTestId('schemaProperty-answer-host-option-yes_no'));
 
       expect(onChange).toHaveBeenCalledWith([
-        expect.objectContaining({ type: 'boolean', ui: { 'ui:widget': 'toggle' } }),
+        expect.objectContaining({ type: 'boolean', ui: { 'ui:widget': 'radio' } }),
+      ]);
+    });
+
+    it('offers only Yes and No as the default of a Yes / No answer, starting on No', async () => {
+      const onChange = renderForm(jest.fn(), [applyAnswerType(host, 'yes_no')]);
+
+      expect(screen.getByTestId('schemaProperty-default-host')).toHaveTextContent('No');
+      await userEvent.click(screen.getByTestId('schemaProperty-default-host'));
+      expect(
+        screen
+          .getAllByTestId(/^schemaProperty-default-host-option-/)
+          .map((option) => option.getAttribute('data-test-subj')?.split('-option-')[1])
+      ).toEqual(['true', 'false']);
+
+      await userEvent.click(screen.getByTestId('schemaProperty-default-host-option-true'));
+      expect(onChange).toHaveBeenLastCalledWith([
+        expect.objectContaining({ hasDefault: true, defaultValue: 'true' }),
       ]);
     });
 
@@ -358,7 +376,8 @@ describe('SchemaPropertyList', () => {
         expect.objectContaining({ allowedValues: ['Option 1', 'Option 2', 'Option 3'] }),
       ]);
 
-      await userEvent.selectOptions(screen.getByTestId('schemaProperty-default-host'), 'Option 2');
+      await userEvent.click(screen.getByTestId('schemaProperty-default-host'));
+      await userEvent.click(screen.getByTestId('schemaProperty-default-host-option-Option 2'));
       expect(onChange).toHaveBeenLastCalledWith([
         expect.objectContaining({ hasDefault: true, defaultValue: 'Option 2' }),
       ]);
@@ -374,16 +393,18 @@ describe('SchemaPropertyList', () => {
       expect(screen.getByTestId('schemaProperty-description-host')).toBeInTheDocument();
     });
 
-    it('opens the first question to show what one holds, and keeps the others closed', () => {
+    it('keeps every labelled question closed, and opens one that has no label yet', () => {
       const second = createEmptyQuestion({ id: 'port', name: 'port', title: 'Port' });
-      renderForm(jest.fn(), [host, second]);
+      const blank = createEmptyQuestion({ id: 'blank', name: 'question_3' });
+      renderForm(jest.fn(), [host, second, blank]);
 
       const isOpen = (id: string) =>
         within(screen.getByTestId(`schemaProperty-row-${id}`))
           .queryAllByRole('button', { expanded: true })
           .some((button) => button.classList.contains('euiAccordion__button'));
-      expect(isOpen('host')).toBe(true);
+      expect(isOpen('host')).toBe(false);
       expect(isOpen('port')).toBe(false);
+      expect(isOpen('blank')).toBe(true);
     });
 
     it('takes the help text away again, and clears what was typed in it', async () => {
@@ -404,7 +425,7 @@ describe('SchemaPropertyList', () => {
       expect(screen.getByTestId('schemaProperty-addDescription-host')).toBeInTheDocument();
     });
 
-    it('lists the columns of a list of records, and offers only plain answers there', () => {
+    it('lists the columns of a list of records, and offers only plain answers there', async () => {
       renderForm(jest.fn(), [
         {
           ...applyAnswerType(host, 'list'),
@@ -412,9 +433,10 @@ describe('SchemaPropertyList', () => {
         },
       ]);
 
-      const options = within(screen.getByTestId('schemaProperty-columns-answer-sku'))
-        .getAllByRole('option')
-        .map((option) => option.getAttribute('value'));
+      await userEvent.click(screen.getByTestId('schemaProperty-columns-answer-sku'));
+      const options = screen
+        .getAllByTestId(/^schemaProperty-columns-answer-sku-option-/)
+        .map((option) => option.getAttribute('data-test-subj')?.split('-option-')[1]);
       expect(options).toEqual(['short_text', 'number', 'yes_no', 'single_choice', 'date']);
     });
   });

@@ -304,12 +304,21 @@ const toPendingContext = (
     case 'prepend-step':
       return { mode: 'step' };
     case 'after':
-      return { mode: 'step', sourceNodeId: nodeIdForStepName(context.stepName) };
+      return {
+        mode: 'step',
+        sourceNodeId: nodeIdForStepName(context.stepName),
+      };
     case 'branch':
       // Ghost card hangs below the fork node.
-      return { mode: 'step', sourceNodeId: nodeIdForStepName(context.stepName) };
+      return {
+        mode: 'step',
+        sourceNodeId: nodeIdForStepName(context.stepName),
+      };
     case 'fallback':
-      return { mode: 'error', stepId: nodeIdForStepName(context.stepName) ?? context.stepName };
+      return {
+        mode: 'error',
+        stepId: nodeIdForStepName(context.stepName) ?? context.stepName,
+      };
   }
 };
 
@@ -1149,6 +1158,12 @@ export const WorkflowVisualEditorStateful: React.FC<WorkflowVisualEditorStateful
     onStepRun?.({ stepId: panel.stepName, actionType: 'run' });
   }, [onStepRun, panel]);
 
+  const handleDeleteStep = useCallback(() => {
+    if (panel?.mode !== 'edit') return;
+    const nodeId = nodeIdForStepName(panel.stepName);
+    if (nodeId) editActions?.onDeleteNode(nodeId);
+  }, [editActions, nodeIdForStepName, panel]);
+
   const handleOpenInYaml = useCallback(() => {
     // Tell the YAML editor which step to reveal — it watches the
     // `highlightedStepId` slice and calls `revealLineInCenter` on the
@@ -1178,7 +1193,11 @@ export const WorkflowVisualEditorStateful: React.FC<WorkflowVisualEditorStateful
         ? {
             canRunStepDirectly,
             onRunStep: (stepName: string) =>
-              onStepRun({ stepId: stepName, actionType: 'run', stayInEditor: true }),
+              onStepRun({
+                stepId: stepName,
+                actionType: 'run',
+                stayInEditor: true,
+              }),
             onRunWorkflow,
           }
         : {}),
@@ -1213,7 +1232,12 @@ export const WorkflowVisualEditorStateful: React.FC<WorkflowVisualEditorStateful
   return (
     <div
       ref={wrapperRef}
-      css={{ position: 'relative', width: '100%', height: '100%', minHeight: 0 }}
+      css={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        minHeight: 0,
+      }}
     >
       <WorkflowGraphCanvasWithoutProvider
         workflow={workflow}
@@ -1285,6 +1309,7 @@ export const WorkflowVisualEditorStateful: React.FC<WorkflowVisualEditorStateful
                 readOnly={!canEdit}
                 onRunStep={canRunSteps ? handleRunStep : undefined}
                 onOpenInYaml={handleOpenInYaml}
+                onDeleteStep={editActions ? handleDeleteStep : undefined}
               />
             </LastRunWorkflowIdProvider>
           </KibanaSectionErrorBoundary>

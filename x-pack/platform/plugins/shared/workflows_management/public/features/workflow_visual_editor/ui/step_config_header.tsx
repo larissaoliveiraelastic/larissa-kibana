@@ -7,21 +7,25 @@
 
 import {
   EuiButtonIcon,
+  EuiContextMenuItem,
+  EuiContextMenuPanel,
   EuiFieldText,
+  EuiPopover,
   EuiText,
   EuiTitle,
   EuiToolTip,
   useEuiTheme,
 } from '@elastic/eui';
-import React from 'react';
+import React, { useState } from 'react';
 import { i18n } from '@kbn/i18n';
 import { resolveNodeChipStyle } from '@kbn/workflows-ui';
 import type { StepNameEditor } from './use_step_name_editor';
 import { StepIcon } from '../../../shared/ui/step_icons/step_icon';
 
 /**
- * The panel's header: the step's icon, its name (edited in place), its type, and the close button,
- * with the editor-mode tabs (`children`) flush under them.
+ * The panel's header: the step's icon, name (edited in place), and type, with the step's actions
+ * (test, and a ⋯ menu with Delete step) and close on the name line, and the editor-mode tabs
+ * (`children`) flush under them.
  */
 export function StepConfigHeader({
   stepType,
@@ -30,6 +34,8 @@ export function StepConfigHeader({
   typeSubtitleId,
   nameEditor,
   onClose,
+  onRunStep,
+  onDeleteStep,
   readOnly,
   children,
 }: {
@@ -40,6 +46,10 @@ export function StepConfigHeader({
   readonly typeSubtitleId: string;
   readonly nameEditor: StepNameEditor;
   readonly onClose: () => void;
+  /** Runs just this step. The play button stays, disabled, when the user cannot run it. */
+  readonly onRunStep?: () => void;
+  /** Deletes the step from the workflow. Omitted when the user cannot edit it. */
+  readonly onDeleteStep?: () => void;
   /** Shows the name as plain text: no rename button or pencil. */
   readonly readOnly?: boolean;
   readonly children?: React.ReactNode;
@@ -58,12 +68,41 @@ export function StepConfigHeader({
   const editNameLabel = i18n.translate('workflows.stepConfigPanel.editStepName', {
     defaultMessage: 'Edit step name',
   });
+  const testStepLabel = i18n.translate('workflows.stepConfigPanel.testThisStep', {
+    defaultMessage: 'Test this step',
+  });
+  const stepActionsLabel = i18n.translate('workflows.stepConfigPanel.stepActions', {
+    defaultMessage: 'Step actions',
+  });
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const runFromMenu = (action: () => void) => () => {
+    setIsMenuOpen(false);
+    action();
+  };
+  const menuItems = [
+    ...(onDeleteStep
+      ? [
+          <EuiContextMenuItem
+            key="delete"
+            icon="trash"
+            css={{ color: euiTheme.colors.textDanger }}
+            onClick={runFromMenu(onDeleteStep)}
+            data-test-subj="workflowStepConfigPanelMenuDelete"
+          >
+            {i18n.translate('workflows.stepConfigPanel.menuDeleteStep', {
+              defaultMessage: 'Delete step',
+            })}
+          </EuiContextMenuItem>,
+        ]
+      : []),
+  ];
 
   return (
     <div
       css={{
         flex: '0 0 auto',
         borderBottom: `${euiTheme.border.width.thin} solid ${euiTheme.colors.borderBaseSubdued}`,
+        position: 'relative',
         // Keep Form / YAML tabs flush on the header border.
         paddingBottom: 0,
       }}
@@ -73,13 +112,11 @@ export function StepConfigHeader({
           display: 'flex',
           alignItems: 'center',
           gap: euiTheme.size.m,
-          // Leave room on the right for the absolutely positioned ✕.
-          // No bottom padding — tabs sit flush under the title row.
-          padding: `${euiTheme.size.base} ${euiTheme.size.xl} 0 ${euiTheme.size.base}`,
+          padding: `${euiTheme.size.base} ${euiTheme.size.base} ${euiTheme.size.s}`,
         }}
       >
         {/*
-            Header: icon · name · pencil · close, with the step type id under the name. The
+            Header: icon · name · pencil, with the step type id under the name. The
             icon is per provider family, so it does not tell `data.set` from `data.map`. The
             friendly label is left out on purpose.
           */}
@@ -113,7 +150,11 @@ export function StepConfigHeader({
               */}
             <span
               css={[
-                { color: chip.iconColor, display: 'inline-flex', lineHeight: 0 },
+                {
+                  color: chip.iconColor,
+                  display: 'inline-flex',
+                  lineHeight: 0,
+                },
                 chip.iconColor ? { '& svg, & svg *': { fill: chip.iconColor } } : undefined,
               ]}
             >
@@ -207,7 +248,11 @@ export function StepConfigHeader({
                   <span
                     title={headerTitle}
                     data-test-subj="workflowStepConfigPanelTitle"
-                    css={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                    css={{
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
                   >
                     {headerTitle}
                   </span>
@@ -307,22 +352,78 @@ export function StepConfigHeader({
             </code>
           </div>
         </div>
-      </div>
-      <EuiToolTip content={closeLabel} disableScreenReaderOutput>
-        <EuiButtonIcon
-          iconType="cross"
-          color="text"
-          aria-label={closeLabel}
-          onClick={onClose}
-          data-test-subj="workflowStepConfigPanelClose"
+        {/* Trailing actions then close, as in the EUI flyout menu, on the name line. */}
+        <div
           css={{
-            position: 'absolute',
-            top: euiTheme.size.s,
-            right: euiTheme.size.s,
-            zIndex: 1,
+            display: 'flex',
+            alignItems: 'center',
+            flex: '0 0 auto',
+            // Centered on the name line, which is the top line of the title block.
+            alignSelf: 'flex-start',
+            marginBlockStart: euiTheme.size.xs,
           }}
-        />
-      </EuiToolTip>
+        >
+          <div
+            css={{ display: 'flex', alignItems: 'center', gap: euiTheme.size.s }}
+            data-test-subj="workflowStepConfigPanelActions"
+          >
+            <EuiToolTip content={testStepLabel} disableScreenReaderOutput>
+              <EuiButtonIcon
+                iconType="play"
+                color="success"
+                aria-label={testStepLabel}
+                onClick={onRunStep}
+                isDisabled={!onRunStep}
+                data-test-subj="workflowStepConfigPanelTestStep"
+              />
+            </EuiToolTip>
+            {menuItems.length > 0 ? (
+              <EuiPopover
+                isOpen={isMenuOpen}
+                closePopover={() => setIsMenuOpen(false)}
+                panelPaddingSize="none"
+                anchorPosition="downRight"
+                aria-label={stepActionsLabel}
+                button={
+                  <EuiToolTip content={stepActionsLabel} disableScreenReaderOutput>
+                    <EuiButtonIcon
+                      iconType="ellipsis"
+                      color="text"
+                      aria-label={stepActionsLabel}
+                      aria-haspopup="menu"
+                      aria-expanded={isMenuOpen}
+                      onClick={() => setIsMenuOpen((open) => !open)}
+                      data-test-subj="workflowStepConfigPanelMenuButton"
+                    />
+                  </EuiToolTip>
+                }
+              >
+                <EuiContextMenuPanel
+                  items={menuItems}
+                  data-test-subj="workflowStepConfigPanelMenu"
+                />
+              </EuiPopover>
+            ) : null}
+          </div>
+          <span
+            aria-hidden
+            css={{
+              blockSize: euiTheme.size.l,
+              marginInline: euiTheme.size.s,
+              borderInlineStart: euiTheme.border.thin,
+            }}
+          />
+          <EuiToolTip content={closeLabel} disableScreenReaderOutput>
+            <EuiButtonIcon
+              iconType="cross"
+              color="text"
+              aria-label={closeLabel}
+              onClick={onClose}
+              data-test-subj="workflowStepConfigPanelClose"
+            />
+          </EuiToolTip>
+        </div>
+      </div>
       {children}
     </div>
   );
