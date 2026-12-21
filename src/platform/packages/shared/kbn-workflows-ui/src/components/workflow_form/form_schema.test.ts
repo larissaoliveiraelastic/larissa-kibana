@@ -12,7 +12,6 @@ import type { FormInputs, FormUi } from '@kbn/workflows/spec/schema/triggers/for
 import { toFormSchema, toFormUiSchema, toSentenceCase } from './form_schema';
 import {
   CheckboxesWidget,
-  CheckboxWidget,
   DateTimeWidget,
   DateWidget,
   EmailWidget,
@@ -169,7 +168,7 @@ describe('toFormUiSchema', () => {
     expect(ui.name['ui:widget']).toBe(TextWidget);
     expect(ui.email['ui:widget']).toBe(EmailWidget);
     expect(ui.count['ui:widget']).toBe(UpDownWidget);
-    expect(ui.agree['ui:widget']).toBe(CheckboxWidget);
+    expect(ui.agree['ui:widget']).toBe(RadioWidget);
     expect(ui.kind['ui:widget']).toBe(SelectWidget);
     expect(ui.tags['ui:widget']).toBe(CheckboxesWidget);
     expect(ui.contact.phone['ui:widget']).toBe(TextWidget);

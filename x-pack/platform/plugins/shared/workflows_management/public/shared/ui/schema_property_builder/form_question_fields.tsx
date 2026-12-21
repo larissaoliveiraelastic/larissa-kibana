@@ -8,15 +8,17 @@
 import {
   EuiButtonEmpty,
   EuiButtonGroup,
+  EuiButtonIcon,
   EuiComboBox,
   EuiFieldText,
   EuiFlexGroup,
   EuiFlexItem,
   EuiFormRow,
   EuiPanel,
-  EuiSelect,
   EuiSpacer,
+  EuiSuperSelect,
   EuiSwitch,
+  EuiToolTip,
   useGeneratedHtmlId,
 } from '@elastic/eui';
 import React, { useState } from 'react';
@@ -151,6 +153,24 @@ const QuestionShowAs = ({ field, dataTestSubjPrefix, onUpdate }: QuestionPartPro
   );
 };
 
+/** Whether the person has to answer: a titled row with a switch labelled Yes under it. */
+const QuestionRequired = ({ field, dataTestSubjPrefix, onUpdate }: QuestionPartProps) => (
+  <EuiFormRow
+    label={i18n.translate('workflows.formBuilder.required', {
+      defaultMessage: 'This question is required',
+    })}
+    fullWidth
+  >
+    <EuiSwitch
+      compressed
+      label={i18n.translate('workflows.formBuilder.requiredYes', { defaultMessage: 'Yes' })}
+      checked={field.required}
+      onChange={(e) => onUpdate({ ...field, required: e.target.checked })}
+      data-test-subj={`${dataTestSubjPrefix}-required-${field.id}`}
+    />
+  </EuiFormRow>
+);
+
 /** The answer types that can have a default. */
 const hasDefaultControl = (answer: FormAnswerType): boolean =>
   answer !== 'multiple_choice' && answer !== 'date' && answer !== 'group' && answer !== 'list';
@@ -163,7 +183,9 @@ const QuestionDefault = ({ field, dataTestSubjPrefix, onUpdate }: QuestionPartPr
   const noDefault = i18n.translate('workflows.formBuilder.noDefault', {
     defaultMessage: 'No default',
   });
-  const value = field.hasDefault ? field.defaultValue : '';
+  const isYesNo = answer === 'yes_no';
+  // A Yes / No answer is shown as a switch, which is off until it is turned on.
+  const value = field.hasDefault ? field.defaultValue : isYesNo ? 'false' : '';
   const testId = `${dataTestSubjPrefix}-default-${field.id}`;
 
   const picks =
@@ -188,12 +210,16 @@ const QuestionDefault = ({ field, dataTestSubjPrefix, onUpdate }: QuestionPartPr
       fullWidth
     >
       {picks ? (
-        <EuiSelect
+        <EuiSuperSelect
           compressed
           fullWidth
-          options={[{ value: '', text: noDefault }, ...picks]}
-          value={value}
-          onChange={(e) => setDefault(e.target.value)}
+          options={(isYesNo ? picks : [{ value: '', text: noDefault }, ...picks]).map((pick) => ({
+            value: pick.value,
+            inputDisplay: pick.text,
+            'data-test-subj': `${testId}-option-${pick.value}`,
+          }))}
+          valueOfSelected={value}
+          onChange={setDefault}
           data-test-subj={testId}
         />
       ) : (
@@ -228,7 +254,8 @@ const QuestionName = ({ field, siblings, dataTestSubjPrefix, nameInput }: Questi
         defaultMessage: 'Answer name',
       })}
       helpText={i18n.translate('workflows.formBuilder.answerNameHelp', {
-        defaultMessage: 'How later steps refer to this answer. It follows the label until edited.',
+        defaultMessage:
+          'How later steps refer to this answer. It follows the question until edited.',
       })}
       isInvalid={isInvalid}
       error={schemaPropertyNameErrorMessage(nameError)}
@@ -271,6 +298,10 @@ export const FormQuestionFields = ({
   const showsDefault = hasDefaultControl(answer);
   const showHelp = isAddingHelp || field.description.trim() !== '';
   const part = { field, dataTestSubjPrefix, onUpdate };
+  const helpId = useGeneratedHtmlId({ prefix: `${dataTestSubjPrefix}-help` });
+  const removeHelpLabel = i18n.translate('workflows.formBuilder.removeHelp', {
+    defaultMessage: 'Remove help text',
+  });
 
   const handleLabelChange = (title: string) => {
     // The name follows the label until the name is edited by hand.
@@ -285,41 +316,41 @@ export const FormQuestionFields = ({
 
   return (
     <>
-      <EuiFlexGroup gutterSize="m" responsive={false} alignItems="flexStart">
-        <EuiFlexItem grow={3}>
-          <EuiFormRow
-            label={i18n.translate('workflows.formBuilder.label', { defaultMessage: 'Label' })}
-            fullWidth
-          >
-            <EuiFieldText
-              compressed
-              fullWidth
-              value={field.title ?? ''}
-              onChange={(e) => handleLabelChange(e.target.value)}
-              data-test-subj={`${dataTestSubjPrefix}-label-${field.id}`}
-            />
-          </EuiFormRow>
-        </EuiFlexItem>
-        <EuiFlexItem grow={2}>
-          <EuiFormRow
-            label={i18n.translate('workflows.formBuilder.answerType', {
-              defaultMessage: 'Answer type',
-            })}
-            fullWidth
-          >
-            <EuiSelect
-              compressed
-              fullWidth
-              options={answerTypes.map((value) => ({ value, text: answerTypeLabel(value) }))}
-              value={answer}
-              onChange={(e) => onUpdate(applyAnswerType(field, e.target.value as FormAnswerType))}
-              data-test-subj={`${dataTestSubjPrefix}-answer-${field.id}`}
-            />
-          </EuiFormRow>
-        </EuiFlexItem>
-      </EuiFlexGroup>
+      <EuiFormRow
+        label={i18n.translate('workflows.formBuilder.question', { defaultMessage: 'Question' })}
+        fullWidth
+      >
+        <EuiFieldText
+          compressed
+          fullWidth
+          value={field.title ?? ''}
+          onChange={(e) => handleLabelChange(e.target.value)}
+          data-test-subj={`${dataTestSubjPrefix}-label-${field.id}`}
+        />
+      </EuiFormRow>
 
-      <EuiSpacer size="s" />
+      <EuiSpacer size="m" />
+      <EuiFormRow
+        label={i18n.translate('workflows.formBuilder.answerType', {
+          defaultMessage: 'Answer type',
+        })}
+        fullWidth
+      >
+        <EuiSuperSelect
+          compressed
+          fullWidth
+          options={answerTypes.map((value) => ({
+            value,
+            inputDisplay: answerTypeLabel(value),
+            'data-test-subj': `${dataTestSubjPrefix}-answer-${field.id}-option-${value}`,
+          }))}
+          valueOfSelected={answer}
+          onChange={(value) => onUpdate(applyAnswerType(field, value))}
+          data-test-subj={`${dataTestSubjPrefix}-answer-${field.id}`}
+        />
+      </EuiFormRow>
+
+      <EuiSpacer size="m" />
       <QuestionName
         field={field}
         siblings={siblings}
@@ -329,89 +360,80 @@ export const FormQuestionFields = ({
 
       {hasChoices ? (
         <>
-          <EuiSpacer size="s" />
+          <EuiSpacer size="m" />
           <QuestionChoices {...part} />
         </>
       ) : null}
 
-      {showsShowAs || showsDefault ? (
+      {showsShowAs ? (
         <>
-          <EuiSpacer size="s" />
-          <EuiFlexGroup gutterSize="m" responsive={false} alignItems="flexStart">
-            {showsShowAs ? (
-              <EuiFlexItem grow={3}>
-                <QuestionShowAs {...part} />
-              </EuiFlexItem>
-            ) : null}
-            {showsDefault ? (
-              <EuiFlexItem grow={2}>
-                <QuestionDefault {...part} />
-              </EuiFlexItem>
-            ) : null}
-          </EuiFlexGroup>
+          <EuiSpacer size="m" />
+          <QuestionShowAs {...part} />
         </>
       ) : null}
 
+      {showsDefault ? (
+        <>
+          <EuiSpacer size="m" />
+          <QuestionDefault {...part} />
+        </>
+      ) : null}
+
+      <EuiSpacer size="m" />
+      <QuestionRequired {...part} />
+
       {showHelp ? (
         <>
-          <EuiSpacer size="s" />
+          <EuiSpacer size="l" />
           <EuiFormRow
+            id={helpId}
             label={i18n.translate('workflows.formBuilder.help', { defaultMessage: 'Help text' })}
-            labelAppend={
-              <EuiButtonEmpty
-                size="xs"
-                flush="right"
-                color="danger"
-                onClick={() => {
-                  setIsAddingHelp(false);
-                  onUpdate({ ...field, description: '' });
-                }}
-                data-test-subj={`${dataTestSubjPrefix}-removeDescription-${field.id}`}
-              >
-                {i18n.translate('workflows.formBuilder.removeHelp', {
-                  defaultMessage: 'Remove help text',
-                })}
-              </EuiButtonEmpty>
-            }
             fullWidth
           >
-            <EuiFieldText
-              compressed
-              fullWidth
-              value={field.description}
-              onChange={(e) => onUpdate({ ...field, description: e.target.value })}
-              data-test-subj={`${dataTestSubjPrefix}-description-${field.id}`}
-            />
+            <EuiFlexGroup gutterSize="s" alignItems="center" responsive={false}>
+              <EuiFlexItem css={{ minWidth: 0 }}>
+                <EuiFieldText
+                  id={helpId}
+                  compressed
+                  fullWidth
+                  value={field.description}
+                  onChange={(e) => onUpdate({ ...field, description: e.target.value })}
+                  data-test-subj={`${dataTestSubjPrefix}-description-${field.id}`}
+                />
+              </EuiFlexItem>
+              <EuiFlexItem grow={false}>
+                <EuiToolTip content={removeHelpLabel} disableScreenReaderOutput>
+                  <EuiButtonIcon
+                    iconType="trash"
+                    color="danger"
+                    aria-label={removeHelpLabel}
+                    onClick={() => {
+                      setIsAddingHelp(false);
+                      onUpdate({ ...field, description: '' });
+                    }}
+                    data-test-subj={`${dataTestSubjPrefix}-removeDescription-${field.id}`}
+                  />
+                </EuiToolTip>
+              </EuiFlexItem>
+            </EuiFlexGroup>
           </EuiFormRow>
         </>
       ) : null}
 
-      <EuiSpacer size="s" />
-      <EuiFlexGroup gutterSize="m" responsive={false} alignItems="center" wrap>
-        <EuiFlexItem grow={false}>
-          <EuiSwitch
-            compressed
-            label={i18n.translate('workflows.formBuilder.required', {
-              defaultMessage: 'Required',
-            })}
-            checked={field.required}
-            onChange={(e) => onUpdate({ ...field, required: e.target.checked })}
-            data-test-subj={`${dataTestSubjPrefix}-required-${field.id}`}
-          />
-        </EuiFlexItem>
-        {showHelp ? null : (
-          <EuiFlexItem grow={false}>
-            <EuiButtonEmpty
-              size="xs"
-              iconType="plusCircle"
-              onClick={() => setIsAddingHelp(true)}
-              data-test-subj={`${dataTestSubjPrefix}-addDescription-${field.id}`}
-            >
-              {i18n.translate('workflows.formBuilder.addHelp', { defaultMessage: 'Add help text' })}
-            </EuiButtonEmpty>
-          </EuiFlexItem>
-        )}
-      </EuiFlexGroup>
+      {showHelp ? null : (
+        <>
+          <EuiSpacer size="l" />
+          <EuiButtonEmpty
+            size="xs"
+            flush="left"
+            iconType="plusCircle"
+            onClick={() => setIsAddingHelp(true)}
+            data-test-subj={`${dataTestSubjPrefix}-addDescription-${field.id}`}
+          >
+            {i18n.translate('workflows.formBuilder.addHelp', { defaultMessage: 'Add help text' })}
+          </EuiButtonEmpty>
+        </>
+      )}
 
       {answer === 'group' || answer === 'list' ? (
         <>

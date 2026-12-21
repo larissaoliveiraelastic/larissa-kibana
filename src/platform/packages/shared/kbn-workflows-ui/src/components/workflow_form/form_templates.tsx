@@ -58,7 +58,7 @@ const ROOT_ID = 'root';
 /** The page state that the form templates read. */
 export interface WorkflowFormContext {
   isSubmitting: boolean;
-  /** An author's preview: the submit button is shown but disabled. */
+  /** An author's preview: submit checks the answers like the real form, and sends nothing. */
   isPreview?: boolean;
 }
 
@@ -300,7 +300,6 @@ const SubmitButton = ({
           type="submit"
           fill
           isLoading={registry.formContext.isSubmitting}
-          isDisabled={registry.formContext.isPreview}
           data-test-subj="workflowPageSubmit"
         >
           {submitText}

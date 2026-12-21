@@ -9,7 +9,6 @@ import {
   type DropResult,
   EuiAccordion,
   EuiBadge,
-  EuiButton,
   EuiButtonEmpty,
   EuiButtonIcon,
   EuiCheckbox,
@@ -37,8 +36,8 @@ import {
 } from '@elastic/eui';
 import React, { useCallback, useMemo, useState } from 'react';
 import { i18n } from '@kbn/i18n';
-import { answerTypeOf, createEmptyQuestion } from './form_definition_model';
-import { answerTypeLabel, FormQuestionFields } from './form_question_fields';
+import { createEmptyQuestion } from './form_definition_model';
+import { FormQuestionFields } from './form_question_fields';
 import { SchemaListDragClone } from './schema_list_drag_clone';
 import {
   applyTypeChange,
@@ -92,11 +91,9 @@ const PropertyEditor = ({
   dragHandleProps,
   readOnly,
   mode,
-  isFirst,
 }: {
   readonly mode: 'schema' | 'form';
   /** The first of the list: in the form builder it starts open, to show what a question holds. */
-  readonly isFirst: boolean;
   readonly field: SchemaPropertyField;
   readonly siblings: readonly SchemaPropertyField[];
   readonly depth: number;
@@ -123,7 +120,6 @@ const PropertyEditor = ({
   const atNestingLimit = depth >= SCHEMA_PROPERTY_MAX_DEPTH;
   const isForm = mode === 'form';
   const displayName = (isForm ? field.title?.trim() : undefined) || field.name.trim() || '—';
-  const typeLabel = isForm ? answerTypeLabel(answerTypeOf(field)) : field.type;
 
   const buttonContent = (
     <EuiFlexGroup gutterSize="s" alignItems="center" responsive={false}>
@@ -149,21 +145,14 @@ const PropertyEditor = ({
       <EuiFlexItem grow={false}>
         <EuiText size="s">{isForm ? displayName : <code>{displayName}</code>}</EuiText>
       </EuiFlexItem>
-      <EuiFlexItem grow={false}>
-        {isForm ? (
-          <EuiBadge
-            color="primary"
-            data-test-subj={`${dataTestSubjPrefix}-answerBadge-${field.id}`}
-          >
-            {typeLabel}
-          </EuiBadge>
-        ) : (
+      {isForm ? null : (
+        <EuiFlexItem grow={false}>
           <EuiText size="s" color="subdued">
-            {`· ${typeLabel}`}
+            {`· ${field.type}`}
           </EuiText>
-        )}
-      </EuiFlexItem>
-      {field.required ? (
+        </EuiFlexItem>
+      )}
+      {!isForm && field.required ? (
         <EuiFlexItem grow={false}>
           <EuiBadge color="hollow">
             {i18n.translate('workflows.schemaPropertyBuilder.requiredBadge', {
@@ -186,31 +175,14 @@ const PropertyEditor = ({
     defaultMessage: 'Remove',
   });
 
-  return (
-    <EuiPanel hasBorder paddingSize="s" css={{ marginBottom: euiTheme.size.s }}>
+  const card = (
+    <EuiPanel hasBorder paddingSize="s">
       <EuiAccordion
         id={accordionId}
-        // The first question opens to show what one holds, and so does one with no label, as when
-        // just added; the others start closed.
-        initialIsOpen={!isForm || (isFirst && depth === 0) || !field.title?.trim()}
+        // A question with no label yet, as when just added, opens; the others start closed.
+        initialIsOpen={!isForm || !field.title?.trim()}
         paddingSize="s"
         buttonContent={buttonContent}
-        extraAction={
-          readOnly ? undefined : (
-            <EuiToolTip content={removeLabel} disableScreenReaderOutput>
-              <EuiButtonIcon
-                iconType="trash"
-                color="danger"
-                aria-label={removeLabel}
-                onClick={(e: React.MouseEvent) => {
-                  e.stopPropagation();
-                  onRequestDelete();
-                }}
-                data-test-subj={`${dataTestSubjPrefix}-remove-${field.id}`}
-              />
-            </EuiToolTip>
-          )
-        }
         data-test-subj={`${dataTestSubjPrefix}-row-${field.id}`}
       >
         {/* A disabled fieldset makes every control inside inert, so nothing added later can be
@@ -545,6 +517,31 @@ const PropertyEditor = ({
       </EuiAccordion>
     </EuiPanel>
   );
+
+  if (readOnly) return <div css={{ marginBottom: euiTheme.size.s }}>{card}</div>;
+
+  // The trash sits outside the card, beside its header, like the trash of an optional field.
+  return (
+    <EuiFlexGroup
+      gutterSize="s"
+      alignItems="flexStart"
+      responsive={false}
+      css={{ marginBottom: euiTheme.size.s }}
+    >
+      <EuiFlexItem css={{ minWidth: 0 }}>{card}</EuiFlexItem>
+      <EuiFlexItem grow={false} css={{ marginTop: euiTheme.size.s }}>
+        <EuiToolTip content={removeLabel} disableScreenReaderOutput>
+          <EuiButtonIcon
+            iconType="trash"
+            color="danger"
+            aria-label={removeLabel}
+            onClick={onRequestDelete}
+            data-test-subj={`${dataTestSubjPrefix}-remove-${field.id}`}
+          />
+        </EuiToolTip>
+      </EuiFlexItem>
+    </EuiFlexGroup>
+  );
 };
 
 /**
@@ -721,14 +718,8 @@ export function SchemaPropertyList({
             const field = list[rubric.source.index];
             return (
               <SchemaListDragClone
-                name={field?.name ?? ''}
-                typeLabel={
-                  field
-                    ? mode === 'form'
-                      ? answerTypeLabel(answerTypeOf(field))
-                      : field.type
-                    : 'string'
-                }
+                name={(mode === 'form' ? field?.title?.trim() : undefined) || (field?.name ?? '')}
+                typeLabel={mode === 'form' ? undefined : (field?.type ?? 'string')}
                 provided={provided}
               />
             );
@@ -756,7 +747,6 @@ export function SchemaPropertyList({
                   dragHandleProps={provided.dragHandleProps ?? undefined}
                   readOnly={readOnly}
                   mode={mode}
-                  isFirst={index === 0}
                 />
               )}
             </EuiDraggable>
@@ -765,16 +755,16 @@ export function SchemaPropertyList({
       </EuiDragDropContext>
       {readOnly || mode !== 'form' ? null : (
         <>
-          <EuiSpacer size="s" />
-          <EuiButton
-            fullWidth
-            size="s"
+          <EuiButtonEmpty
+            size="xs"
+            flush="both"
+            color="primary"
             iconType="plusCircle"
             onClick={handleAdd}
             data-test-subj={`${dataTestSubjPrefix}-add`}
           >
             {resolvedAddLabel}
-          </EuiButton>
+          </EuiButtonEmpty>
         </>
       )}
 

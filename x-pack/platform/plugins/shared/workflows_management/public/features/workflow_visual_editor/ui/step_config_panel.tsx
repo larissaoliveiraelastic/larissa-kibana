@@ -23,6 +23,7 @@ import {
 } from '@elastic/eui';
 import { isEqual } from 'lodash';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CodeEditor } from '@kbn/code-editor';
 import { i18n } from '@kbn/i18n';
 import { YAML_LANG_ID } from '@kbn/monaco';
@@ -36,10 +37,15 @@ import {
 } from '@kbn/workflows-ui';
 import type { WorkflowContextRegistry } from '@kbn/workflows-yaml';
 import { detectIndent, isReferenceValue } from '@kbn/workflows-yaml';
+import { useConfigPanelAside } from './canvas_config_panel_shell';
 import type { DataReferenceRunControls } from './data_reference_catalog_tree';
 import { FieldEditorSubFlyout } from './field_editor_sub_flyout';
 import { FlyoutMonacoFrame, getFlyoutMonacoEditorOptions } from './flyout_monaco_frame';
-import { FormEditorSubFlyout, FormMessageIntro } from './form_editor_sub_flyout';
+import {
+  FormEditorSubFlyout,
+  FormMessageIntro,
+  FormPreviewSubFlyout,
+} from './form_editor_sub_flyout';
 import { StepConfigHeader } from './step_config_header';
 import { StepErrorHandlingSection } from './step_error_handling_section';
 import { StepFieldRow } from './step_field_row';
@@ -47,7 +53,7 @@ import { StepForm } from './step_form';
 import { StepFormReadOnlyContext } from './step_form_read_only_context';
 import { useStepFragment } from './use_step_fragment';
 import { useStepNameEditor } from './use_step_name_editor';
-import { isFormEditable } from '../../../shared/ui/schema_property_builder';
+import { type FormDefinition, isFormEditable } from '../../../shared/ui/schema_property_builder';
 import { resolveCatalogDisplayName } from '../../../shared/utils/catalog_display_name';
 import type { StepScope } from '../lib/build_data_reference_catalog';
 import { buildDataReferenceCatalog } from '../lib/build_data_reference_catalog';
@@ -162,10 +168,17 @@ export interface StepConfigPanelProps {
   readonly onRunStep?: () => void;
   /** Read-only footer action: show this step in the workflow's YAML. */
   readonly onOpenInYaml?: () => void;
+  /** Header ⋯ menu action: deletes the step from the workflow. */
+  readonly onDeleteStep?: () => void;
 }
 
 /** Keeps a `<fieldset>` (used to disable its controls) from drawing a border or resizing. */
-const FIELDSET_RESET_CSS = { border: 0, margin: 0, padding: 0, minWidth: 0 } as const;
+const FIELDSET_RESET_CSS = {
+  border: 0,
+  margin: 0,
+  padding: 0,
+  minWidth: 0,
+} as const;
 
 /** Builder form vs full-step YAML — same axis as the canvas bottom-bar toggle. */
 type ParametersMode = 'form' | 'yaml';
@@ -237,6 +250,7 @@ export function StepConfigPanel({
   readOnly = false,
   onRunStep,
   onOpenInYaml,
+  onDeleteStep,
 }: StepConfigPanelProps) {
   const { euiTheme } = useEuiTheme();
   const [parametersMode, setParametersMode] = useState<ParametersMode>('form');
@@ -245,9 +259,15 @@ export function StepConfigPanel({
   const [showValidation, setShowValidation] = useState(false);
   const indent = useMemo(() => detectIndent(initialFragment), [initialFragment]);
   const titleId = useGeneratedHtmlId({ prefix: 'workflowStepConfigTitle' });
-  const typeSubtitleId = useGeneratedHtmlId({ prefix: 'workflowStepConfigTypeSubtitle' });
-  const settingsAccordionId = useGeneratedHtmlId({ prefix: 'workflowStepConfigSettings' });
-  const discardModalTitleId = useGeneratedHtmlId({ prefix: 'workflowStepConfigDiscardTitle' });
+  const typeSubtitleId = useGeneratedHtmlId({
+    prefix: 'workflowStepConfigTypeSubtitle',
+  });
+  const settingsAccordionId = useGeneratedHtmlId({
+    prefix: 'workflowStepConfigSettings',
+  });
+  const discardModalTitleId = useGeneratedHtmlId({
+    prefix: 'workflowStepConfigDiscardTitle',
+  });
   // The fragment is parsed once here; every read below goes through it.
   const parsed = useStepFragment(fragment);
   const initialParsed = useStepFragment(initialFragment);
@@ -386,6 +406,39 @@ export function StepConfigPanel({
       setFragment((current) => writeFragmentValue(current, field, value, indent)),
     [indent]
   );
+
+  // Questions edited in place write the schema and, beside it, its layout hints.
+  const handleFormChange = useCallback(
+    (field: StepFormField, { schema: nextSchema, ui: nextUi }: FormDefinition) => {
+      handleFieldChange(field, nextSchema);
+      handleFieldChange(
+        {
+          ...field,
+          key: FORM_UI_KEY,
+          path: [...field.path.slice(0, -1), FORM_UI_KEY],
+          kind: 'code',
+          language: 'json',
+        },
+        nextUi
+      );
+    },
+    [handleFieldChange]
+  );
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const asideEl = useConfigPanelAside();
+  const renderBeside = (node: React.ReactElement) => (asideEl ? createPortal(node, asideEl) : node);
+  // Not filled: edits apply as they are made, so a filled button here would read as Save.
+  const previewButton = questionsField ? (
+    <EuiFlexItem grow={false}>
+      <EuiButton
+        iconType="eye"
+        onClick={() => setPreviewOpen(true)}
+        data-test-subj="workflowStepConfigPanelPreview"
+      >
+        {i18n.translate('workflows.stepConfigPanel.previewForm', { defaultMessage: 'Preview' })}
+      </EuiButton>
+    </EuiFlexItem>
+  ) : null;
 
   // The JSON the user last typed in the expanded editor. The step holds the value it parses to, which
   // reads back re-formatted; the editor keeps the typed text for as long as it says that value.
@@ -664,6 +717,8 @@ export function StepConfigPanel({
             typeSubtitleId={typeSubtitleId}
             nameEditor={nameEditor}
             onClose={attemptClose}
+            onRunStep={onRunStep}
+            onDeleteStep={readOnly ? undefined : onDeleteStep}
             readOnly={readOnly}
           >
             <EuiTabs
@@ -725,7 +780,9 @@ export function StepConfigPanel({
                       defaultMessage: 'Step YAML',
                     })}
                     options={{
-                      ...getFlyoutMonacoEditorOptions(euiTheme, { tabSize: indent }),
+                      ...getFlyoutMonacoEditorOptions(euiTheme, {
+                        tabSize: indent,
+                      }),
                       readOnly,
                     }}
                     dataTestSubj="workflowStepConfigPanelYaml"
@@ -763,6 +820,7 @@ export function StepConfigPanel({
                           onChange={handleFieldChange}
                           onDraftErrorChange={handleDraftErrorChange}
                           onExpandField={handleExpandField}
+                          onFormChange={handleFormChange}
                           readOnly={readOnly}
                         />
                       </fieldset>
@@ -892,6 +950,7 @@ export function StepConfigPanel({
                       </EuiButtonEmpty>
                     </EuiFlexItem>
                   ) : null}
+                  {previewButton}
                   {onRunStep ? (
                     <EuiFlexItem grow={false}>
                       <EuiButton
@@ -934,6 +993,7 @@ export function StepConfigPanel({
                   )}
                 </EuiFlexItem>
               )}
+              {readOnly ? null : previewButton}
             </EuiFlexGroup>
           </div>
 
@@ -1013,33 +1073,21 @@ export function StepConfigPanel({
                     : undefined
                 }
                 onCloseStack={attemptClose}
-                siblingAction={
-                  questionsField && messageField && fieldId(expandedField) === fieldId(messageField)
-                    ? {
-                        label: readOnly
-                          ? i18n.translate('workflows.stepConfigPanel.viewQuestions', {
-                              defaultMessage: 'View questions',
-                            })
-                          : i18n.translate('workflows.stepConfigPanel.editQuestions', {
-                              defaultMessage: 'Edit questions',
-                            }),
-                        // Opened from the questions, it is the way back to them.
-                        onClick: () => {
-                          if (returnTo) {
-                            setExpandedField(returnTo);
-                            setReturnTo(null);
-                          } else {
-                            handleExpandField(questionsField);
-                          }
-                        },
-                        // A draft the step could not take is asked about on Back, not dropped here.
-                        isDisabled: expandedDraftError !== undefined,
-                      }
-                    : undefined
-                }
               />
             </div>
           ) : null}
+
+          {previewOpen && questionsField
+            ? renderBeside(
+                <FormPreviewSubFlyout
+                  schema={parsed.read(questionsField.path)}
+                  ui={parsed.read(formUiPath(questionsField))}
+                  intro={<FormMessageIntro message={parsed.read(['with', 'message'])} readOnly />}
+                  previewNote={formPreviewNote}
+                  onClose={() => setPreviewOpen(false)}
+                />
+              )
+            : null}
 
           {showDiscardConfirm ? (
             <EuiConfirmModal

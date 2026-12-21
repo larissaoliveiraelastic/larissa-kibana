@@ -90,7 +90,6 @@ export const FormEditorSubFlyout = ({
     const initial = definitionToForm(schema, ui);
     return initial === 'unsupported' ? [] : initial;
   });
-  const [previewData, setPreviewData] = useState<Record<string, unknown>>({});
   // The step's `ui` as it was last written: what a write keeps of it (an order, the submit text).
   const uiRef = useRef(ui);
   uiRef.current = ui;
@@ -253,52 +252,197 @@ export const FormEditorSubFlyout = ({
             css={{ ...paneCss, background: euiTheme.colors.backgroundBaseSubdued }}
             data-test-subj="workflowFormEditorPreview"
           >
-            <EuiText size="xs" color="subdued">
-              {i18n.translate('workflows.formEditor.previewLabel', {
-                defaultMessage: 'Preview: what the person sees',
-              })}
-            </EuiText>
-            <EuiSpacer size="s" />
-            <EuiPanel paddingSize="l" hasBorder hasShadow={false}>
-              {intro}
-              <WorkflowForm
-                schema={definition.schema}
-                ui={previewUi}
-                formData={previewData}
-                onChange={setPreviewData}
-                isPreview
-              />
-            </EuiPanel>
-            <EuiSpacer size="s" />
-            <EuiText
-              size="xs"
-              color="subdued"
-              textAlign="center"
-              data-test-subj="workflowFormEditorPreviewOnly"
-            >
-              {i18n.translate('workflows.formEditor.previewOnly', {
-                defaultMessage: 'Preview only. Nothing is sent from here.',
-              })}
-            </EuiText>
-            {previewFooter ? (
-              <>
-                <EuiSpacer size="m" />
-                {previewFooter}
-              </>
-            ) : null}
-            {previewNote ? (
-              <>
-                <EuiSpacer size="s" />
-                <EuiCallOut
-                  announceOnMount
-                  size="s"
-                  iconType="info"
-                  title={previewNote}
-                  data-test-subj="workflowFormEditorPreviewNote"
-                />
-              </>
-            ) : null}
+            <FormPreview
+              schema={definition.schema}
+              ui={previewUi}
+              intro={intro}
+              previewNote={previewNote}
+              previewFooter={previewFooter}
+            />
           </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/** The form as the person will see it: the intro, the questions, and what this preview leaves out. */
+export const FormPreview = ({
+  schema,
+  ui,
+  intro,
+  previewNote,
+  previewFooter,
+  showLabel = true,
+}: {
+  readonly schema: FormDefinition['schema'];
+  readonly ui: FormUi | undefined;
+  readonly intro?: React.ReactNode;
+  readonly previewNote?: string;
+  readonly previewFooter?: React.ReactNode;
+  /** Off where a header already says what this is. */
+  readonly showLabel?: boolean;
+}) => {
+  const [previewData, setPreviewData] = useState<Record<string, unknown>>({});
+  return (
+    <>
+      {showLabel ? (
+        <>
+          <EuiText size="xs" color="subdued">
+            {i18n.translate('workflows.formEditor.previewLabel', {
+              defaultMessage: 'Preview: what the person sees',
+            })}
+          </EuiText>
+          <EuiSpacer size="s" />
+        </>
+      ) : null}
+      <EuiPanel paddingSize="l" hasBorder hasShadow={false}>
+        {intro}
+        <WorkflowForm
+          schema={schema}
+          ui={ui}
+          formData={previewData}
+          onChange={setPreviewData}
+          isPreview
+        />
+      </EuiPanel>
+      <EuiSpacer size="s" />
+      <EuiText
+        size="xs"
+        color="subdued"
+        textAlign="center"
+        data-test-subj="workflowFormEditorPreviewOnly"
+      >
+        {i18n.translate('workflows.formEditor.previewOnly', {
+          defaultMessage: 'Preview only. Nothing is sent from here.',
+        })}
+      </EuiText>
+      {previewFooter ? (
+        <>
+          <EuiSpacer size="m" />
+          {previewFooter}
+        </>
+      ) : null}
+      {previewNote ? (
+        <>
+          <EuiSpacer size="s" />
+          <EuiCallOut
+            announceOnMount
+            size="s"
+            iconType="info"
+            title={previewNote}
+            data-test-subj="workflowFormEditorPreviewNote"
+          />
+        </>
+      ) : null}
+    </>
+  );
+};
+
+/** The step's form preview, in its own panel beside the config panel so edits show as they are made. */
+export const FormPreviewSubFlyout = ({
+  schema,
+  ui,
+  intro,
+  previewNote,
+  onClose,
+}: {
+  readonly schema: unknown;
+  readonly ui: unknown;
+  readonly intro?: React.ReactNode;
+  readonly previewNote?: string;
+  readonly onClose: () => void;
+}) => {
+  const { euiTheme } = useEuiTheme();
+  const titleId = useGeneratedHtmlId({ prefix: 'workflowFormPreviewTitle' });
+  // Drawn the way the form editor reads it, so the preview matches the questions in the panel.
+  const definition = useMemo(() => {
+    const fields = definitionToForm(schema, ui);
+    return fields === 'unsupported' ? undefined : formToDefinition(fields, asUi(ui));
+  }, [schema, ui]);
+  const previewUi = useMemo(() => toPreviewUi(definition?.ui), [definition]);
+  const closeLabel = i18n.translate('workflows.formPreview.close', {
+    defaultMessage: 'Close preview',
+  });
+
+  return (
+    <div
+      role="presentation"
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        e.stopPropagation();
+        onClose();
+      }}
+      css={{ display: 'contents' }}
+    >
+      <div
+        role="dialog"
+        aria-modal="false"
+        aria-labelledby={titleId}
+        data-test-subj="workflowFormPreviewSubFlyout"
+        css={{
+          display: 'flex',
+          flexDirection: 'column',
+          width: '100%',
+          minHeight: 0,
+          overflow: 'hidden',
+          background: euiTheme.colors.backgroundBasePlain,
+        }}
+      >
+        <div
+          css={{
+            flex: '0 0 auto',
+            display: 'flex',
+            alignItems: 'center',
+            // Same height as the step panel's menu bar, so both rows line up in the shared frame.
+            blockSize: `calc(${euiTheme.size.base} * 3 + ${euiTheme.border.width.thin})`,
+            borderBottom: `${euiTheme.border.width.thin} solid ${euiTheme.colors.borderBaseSubdued}`,
+            padding: `${euiTheme.size.s} ${euiTheme.size.s} ${euiTheme.size.s} ${euiTheme.size.base}`,
+          }}
+        >
+          <EuiFlexGroup
+            gutterSize="s"
+            alignItems="center"
+            justifyContent="spaceBetween"
+            responsive={false}
+          >
+            <EuiFlexItem css={{ minWidth: 0 }}>
+              <EuiTitle size="xxs">
+                <h2 id={titleId}>
+                  {i18n.translate('workflows.formPreview.title', { defaultMessage: 'Preview' })}
+                </h2>
+              </EuiTitle>
+            </EuiFlexItem>
+            <EuiFlexItem grow={false}>
+              <EuiToolTip content={closeLabel} disableScreenReaderOutput>
+                <EuiButtonIcon
+                  iconType="cross"
+                  color="text"
+                  aria-label={closeLabel}
+                  onClick={onClose}
+                  data-test-subj="workflowFormPreviewClose"
+                />
+              </EuiToolTip>
+            </EuiFlexItem>
+          </EuiFlexGroup>
+        </div>
+        <div
+          css={{
+            flex: '1 1 auto',
+            minHeight: 0,
+            overflowY: 'auto',
+            padding: euiTheme.size.base,
+            background: euiTheme.colors.backgroundBaseSubdued,
+          }}
+          data-test-subj="workflowFormPreviewBody"
+        >
+          <FormPreview
+            schema={definition?.schema}
+            ui={previewUi}
+            intro={intro}
+            previewNote={previewNote}
+            showLabel={false}
+          />
         </div>
       </div>
     </div>
@@ -376,7 +520,12 @@ export const FormMessageIntro = ({
         ) : null}
       </div>
       {text.includes('{{') ? (
-        <EuiText size="xs" color="subdued" data-test-subj="workflowFormEditorMessageHint">
+        <EuiText
+          size="xs"
+          color="subdued"
+          css={{ marginTop: euiTheme.size.m }}
+          data-test-subj="workflowFormEditorMessageHint"
+        >
           {i18n.translate('workflows.formEditor.referencesHint', {
             defaultMessage: 'References such as {example} are filled in when the step runs.',
             values: { example: '{{ … }}' },

@@ -11,6 +11,13 @@ import React from 'react';
 
 const CHIP_HEIGHT = 34;
 
+const truncate = {
+  display: 'block',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+} as const;
+
 /**
  * Compact reorder clone — same elevated chip look as the field-editor
  * expression-builder drag ghost (icon/label chip, not the full accordion card).
@@ -21,7 +28,7 @@ export function SchemaListDragClone({
   provided,
 }: {
   readonly name: string;
-  readonly typeLabel: string;
+  readonly typeLabel?: string;
   readonly provided: DraggableProvided;
 }) {
   const { euiTheme } = useEuiTheme();
@@ -61,20 +68,17 @@ export function SchemaListDragClone({
         }}
       >
         <EuiText size="s" css={{ minWidth: 0 }}>
-          <code
-            css={{
-              display: 'block',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {displayName}
-          </code>
+          {typeLabel === undefined ? (
+            <span css={truncate}>{displayName}</span>
+          ) : (
+            <code css={truncate}>{displayName}</code>
+          )}
         </EuiText>
-        <EuiText size="s" color="subdued" css={{ flexShrink: 0 }}>
-          {`· ${typeLabel}`}
-        </EuiText>
+        {typeLabel === undefined ? null : (
+          <EuiText size="s" color="subdued" css={{ flexShrink: 0 }}>
+            {`· ${typeLabel}`}
+          </EuiText>
+        )}
       </div>
     </div>
   );

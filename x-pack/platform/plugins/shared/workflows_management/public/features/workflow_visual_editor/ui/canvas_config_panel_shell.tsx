@@ -6,7 +6,7 @@
  */
 
 import { useEuiShadow, useEuiTheme } from '@elastic/eui';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { i18n } from '@kbn/i18n';
 import { WORKFLOWS_CANVAS_CHROME_INSET, WORKFLOWS_SURFACE_RADIUS } from '@kbn/workflows-ui';
 
@@ -19,6 +19,14 @@ export const DEFAULT_CONFIG_PANEL_WIDTH = 400;
 export const MIN_CONFIG_PANEL_WIDTH = 360;
 /** Expanded field editor: catalog tree (~340) + value pane — not full-bleed. */
 export const FIELD_EDITOR_EXPANDED_PANEL_WIDTH = 900;
+
+/** Width of a panel opened beside the config panel, such as the form preview. */
+export const CONFIG_PANEL_ASIDE_WIDTH = 360;
+
+const ConfigPanelAsideContext = createContext<HTMLElement | null>(null);
+
+/** Where a panel shown beside the config panel, on its left, is rendered; null outside a shell. */
+export const useConfigPanelAside = (): HTMLElement | null => useContext(ConfigPanelAsideContext);
 
 /** Width change per ArrowLeft / ArrowRight press on the resize separator. */
 const KEYBOARD_RESIZE_STEP_PX = 16;
@@ -81,6 +89,7 @@ export function CanvasConfigPanelShell({
   const [dragWidth, setDragWidth] = useState<number | undefined>(undefined);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
+  const [asideEl, setAsideEl] = useState<HTMLDivElement | null>(null);
 
   const maxWidth = getMaxConfigPanelWidth(canvasWidth);
   const clampedWidth = dragWidth ?? clampConfigPanelWidth(width, canvasWidth);
@@ -148,87 +157,110 @@ export function CanvasConfigPanelShell({
   const showResizeCue = isResizeHover || isResizing;
 
   return (
-    <div
-      css={[
-        {
-          position: 'absolute',
-          top: CANVAS_CONFIG_PANEL_MARGIN,
-          right: CANVAS_CONFIG_PANEL_MARGIN,
-          bottom: CANVAS_CONFIG_PANEL_MARGIN,
-          width: clampedWidth,
-          zIndex: euiTheme.levels.flyout,
-          border: `${euiTheme.border.width.thin} solid ${euiTheme.colors.borderBasePlain}`,
-          borderRadius: WORKFLOWS_SURFACE_RADIUS,
-          background: euiTheme.colors.backgroundBasePlain,
-          overflow: 'hidden',
-          display: 'flex',
-          flexDirection: 'column',
-          minHeight: 0,
-          // The container is only a programmatic focus fallback, not an interactive control.
-          '&:focus': { outline: 'none' },
-        },
-        floatingShadow,
-      ]}
-      ref={containerRef}
-      role="region"
-      aria-label={i18n.translate('workflows.visualEditor.configPanelRegionLabel', {
-        defaultMessage: 'Configuration panel',
-      })}
-      // Programmatic focus target when the content has nothing tabbable.
-      tabIndex={-1}
-      data-test-subj={dataTestSubj}
-    >
-      {/*
-        Sit above field-editor overlays (z-index 3) so the left edge stays
-        draggable while the expanded editor is open.
-      */}
+    <ConfigPanelAsideContext.Provider value={asideEl}>
+      {/* One frame for the panel and a panel opened beside it, like an EUI child flyout. */}
       <div
-        role="separator"
-        tabIndex={0}
-        aria-orientation="vertical"
-        aria-valuenow={Math.round(clampedWidth)}
-        aria-valuemin={MIN_CONFIG_PANEL_WIDTH}
-        aria-valuemax={Math.round(maxWidth)}
-        aria-label={i18n.translate('workflows.visualEditor.resizeConfigPanel', {
-          defaultMessage: 'Resize configuration panel',
-        })}
-        data-test-subj="workflowStepConfigPanelResizeHandle"
-        onPointerDown={handleResizeStart}
-        onKeyDown={handleResizeKeyDown}
-        onPointerEnter={() => setIsResizeHover(true)}
-        onPointerLeave={() => setIsResizeHover(false)}
-        css={{
-          position: 'absolute',
-          top: 0,
-          bottom: 0,
-          left: 0,
-          width: 8,
-          cursor: 'ew-resize',
-          zIndex: 4,
-          touchAction: 'none',
-          '&:focus-visible': {
-            outline: `${euiTheme.focus.width} solid ${euiTheme.focus.color}`,
-            outlineOffset: `-${euiTheme.focus.width}`,
+        css={[
+          {
+            position: 'absolute',
+            top: CANVAS_CONFIG_PANEL_MARGIN,
+            right: CANVAS_CONFIG_PANEL_MARGIN,
+            bottom: CANVAS_CONFIG_PANEL_MARGIN,
+            zIndex: euiTheme.levels.flyout,
+            display: 'flex',
+            border: `${euiTheme.border.width.thin} solid ${euiTheme.colors.borderBasePlain}`,
+            borderRadius: WORKFLOWS_SURFACE_RADIUS,
+            background: euiTheme.colors.backgroundBasePlain,
+            overflow: 'hidden',
           },
-          // Visual cue on the panel's left edge while hovering / dragging.
-          boxShadow: showResizeCue
-            ? `inset 2px 0 0 0 ${euiTheme.colors.borderStrongPrimary}`
-            : undefined,
-        }}
-      />
-      <div
-        ref={contentRef}
-        css={{
-          flex: '1 1 auto',
-          minHeight: 0,
-          minWidth: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-        }}
+          floatingShadow,
+        ]}
       >
-        {children}
+        <div
+          ref={setAsideEl}
+          css={{
+            flex: '0 0 auto',
+            width: CONFIG_PANEL_ASIDE_WIDTH,
+            display: 'flex',
+            minHeight: 0,
+            borderRight: `${euiTheme.border.width.thin} solid ${euiTheme.colors.borderBasePlain}`,
+            '&:empty': { display: 'none' },
+          }}
+          data-test-subj="workflowConfigPanelAside"
+        />
+        <div
+          css={{
+            position: 'relative',
+            flex: '0 0 auto',
+            width: clampedWidth,
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+            // The container is only a programmatic focus fallback, not an interactive control.
+            '&:focus': { outline: 'none' },
+          }}
+          ref={containerRef}
+          role="region"
+          aria-label={i18n.translate('workflows.visualEditor.configPanelRegionLabel', {
+            defaultMessage: 'Configuration panel',
+          })}
+          // Programmatic focus target when the content has nothing tabbable.
+          tabIndex={-1}
+          data-test-subj={dataTestSubj}
+        >
+          {/*
+          Sit above field-editor overlays (z-index 3) so the left edge stays
+          draggable while the expanded editor is open.
+        */}
+          <div
+            role="separator"
+            tabIndex={0}
+            aria-orientation="vertical"
+            aria-valuenow={Math.round(clampedWidth)}
+            aria-valuemin={MIN_CONFIG_PANEL_WIDTH}
+            aria-valuemax={Math.round(maxWidth)}
+            aria-label={i18n.translate('workflows.visualEditor.resizeConfigPanel', {
+              defaultMessage: 'Resize configuration panel',
+            })}
+            data-test-subj="workflowStepConfigPanelResizeHandle"
+            onPointerDown={handleResizeStart}
+            onKeyDown={handleResizeKeyDown}
+            onPointerEnter={() => setIsResizeHover(true)}
+            onPointerLeave={() => setIsResizeHover(false)}
+            css={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              left: 0,
+              width: 8,
+              cursor: 'ew-resize',
+              zIndex: 4,
+              touchAction: 'none',
+              '&:focus-visible': {
+                outline: `${euiTheme.focus.width} solid ${euiTheme.focus.color}`,
+                outlineOffset: `-${euiTheme.focus.width}`,
+              },
+              // Visual cue on the panel's left edge while hovering / dragging.
+              boxShadow: showResizeCue
+                ? `inset 2px 0 0 0 ${euiTheme.colors.borderStrongPrimary}`
+                : undefined,
+            }}
+          />
+          <div
+            ref={contentRef}
+            css={{
+              flex: '1 1 auto',
+              minHeight: 0,
+              minWidth: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+            }}
+          >
+            {children}
+          </div>
+        </div>
       </div>
-    </div>
+    </ConfigPanelAsideContext.Provider>
   );
 }

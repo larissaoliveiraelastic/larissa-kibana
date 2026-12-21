@@ -94,60 +94,59 @@ const renderPanel = (initialFragment = FRAGMENT, readOnly = false) => {
 const openEditor = () =>
   fireEvent.click(screen.getByTestId('workflowStepConfigField-with.schema-edit'));
 
+const openPreview = () => fireEvent.click(screen.getByTestId('workflowStepConfigPanelPreview'));
+
 describe('StepConfigPanel form editor (waitForInput)', () => {
-  it('shows the questions as a count and a button, and keeps the layout hints out of the fields', () => {
+  it('shows the questions in the panel, and keeps the layout hints out of the fields', () => {
     renderPanel();
 
-    expect(screen.getByTestId('workflowStepConfigField-with.schema-summary')).toHaveTextContent(
-      '2 questions'
-    );
-    expect(screen.getByTestId('workflowStepConfigField-with.schema-edit')).toHaveTextContent(
-      'Edit form'
-    );
+    expect(screen.getByTestId('workflowFormQuestionsInline')).toBeInTheDocument();
+    expect(screen.getAllByTestId(/^workflowFormQuestion-label-/)).toHaveLength(2);
+    expect(
+      screen.queryByTestId('workflowStepConfigField-with.schema-edit')
+    ).not.toBeInTheDocument();
     expect(screen.queryByTestId('workflowStepConfigField-with.ui')).not.toBeInTheDocument();
   });
 
-  it('lists each question with its answer type and whether it is required', () => {
+  it('titles each question with its label only, without answer-type or Required badges', () => {
     renderPanel();
 
-    const chips = screen.getByTestId('workflowStepConfigField-with.schema-chips');
-    expect(chips).toHaveTextContent('Note · long text · required');
-    expect(chips).toHaveTextContent('urgent · yes / no');
+    expect(screen.queryAllByTestId(/^workflowFormQuestion-answerBadge-/)).toHaveLength(0);
+    const questions = screen.getByTestId('workflowStepConfigQuestions');
+    expect(within(questions).queryByText('Required', { selector: '.euiBadge *' })).toBeNull();
   });
 
-  it('leaves the editor with Done, and for the YAML tab with the link under the questions', () => {
+  it('puts the questions in Inputs, after Add optional input, under a Questions title', () => {
     renderPanel();
-    openEditor();
-    fireEvent.click(screen.getByTestId('workflowFormEditorSubFlyoutDone'));
-    expect(screen.queryByTestId('workflowFormEditorSubFlyout')).not.toBeInTheDocument();
 
-    openEditor();
-    fireEvent.click(screen.getByTestId('workflowFormEditorEditAsYaml'));
-    expect(screen.queryByTestId('workflowFormEditorSubFlyout')).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'YAML' })).toHaveAttribute('aria-selected', 'true');
+    const inputs = screen.getByTestId('workflowStepConfigPanelAccordion-inputs');
+    const questions = within(inputs).getByTestId('workflowStepConfigQuestions');
+    expect(within(questions).getByRole('heading', { name: 'Questions' })).toBeInTheDocument();
+    expect(within(questions).getByTestId('workflowFormQuestionsInline')).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('workflowStepConfigPanelAccordion-questions')
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId('workflowStepConfigQuestionsCount')).not.toBeInTheDocument();
+
+    const addOptional = within(inputs).queryByTestId('workflowStepConfigAddOptionalField');
+    if (addOptional) {
+      expect(addOptional).toHaveTextContent('Add optional input');
+      expect(
+        addOptional.compareDocumentPosition(questions) === Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBe(true);
+    }
   });
 
-  it('opens the editor with the questions, the message and the form as it will be drawn', () => {
+  it('ends the questions with Add question, and says by the description that edits go to the YAML', () => {
     renderPanel();
-    openEditor();
 
-    expect(screen.getAllByTestId(/^workflowFormQuestion-label-/)[0]).toBeInTheDocument();
-    expect(screen.getByTestId('workflowFormEditorMessage')).toHaveTextContent(
-      'Add context for host'
-    );
-    expect(screen.getByTestId('workflowFormEditorMessageReference')).toHaveTextContent('host');
-    expect(screen.getByTestId('workflowFormEditorMessageHint')).toBeInTheDocument();
-    expect(screen.getByTestId('workflowFormEditorPreviewOnly')).toHaveTextContent(
-      'Nothing is sent from here'
-    );
-    const preview = JSON.parse(screen.getByTestId('workflowFormPreviewStub').textContent ?? '');
-    expect(Object.keys(preview.schema.properties)).toEqual(['note', 'urgent']);
-    expect(preview.ui.note).toEqual({ 'ui:widget': 'textarea', 'ui:help': 'Be brief' });
+    expect(screen.getByTestId('workflowFormQuestion-add')).toHaveTextContent('Add question');
+    expect(screen.getByTestId('workflowFormEditorYamlNote')).toBeInTheDocument();
+    expect(screen.queryByTestId('workflowFormEditorEditAsYaml')).not.toBeInTheDocument();
   });
 
   it('writes both the schema and the ui when a question is added, and keeps the hints it does not own', () => {
     const { written } = renderPanel();
-    openEditor();
 
     fireEvent.click(screen.getByTestId('workflowFormQuestion-add'));
 
@@ -164,29 +163,69 @@ describe('StepConfigPanel form editor (waitForInput)', () => {
     const { written } = renderPanel(
       'name: ask\ntype: waitForInput\nwith:\n  schema:\n    type: object\n    properties:\n      a:\n        type: string\n'
     );
-    openEditor();
 
     fireEvent.click(screen.getByTestId(/^workflowFormQuestion-remove-/));
 
     expect((written().with as Record<string, unknown>)?.schema).toBeUndefined();
   });
 
-  it('notes the simpler form of Slack and email links only when a channel is set', () => {
-    renderPanel(
-      `${FRAGMENT}  channels:\n    email:\n      connector-id: mail\n      to:\n        - a@example.com\n`
-    );
-    openEditor();
+  describe('the preview', () => {
+    it('shows the message and the form as it will be drawn, beside the step, and closes on its own', () => {
+      renderPanel();
+      openPreview();
 
-    expect(screen.getByTestId('workflowFormEditorPreviewNote')).toHaveTextContent(
-      'Slack and email links show a simpler form for now.'
-    );
-  });
+      expect(screen.getByTestId('workflowFormPreviewSubFlyout')).toBeInTheDocument();
+      expect(screen.getByTestId('workflowFormEditorMessage')).toHaveTextContent(
+        'Add context for host'
+      );
+      expect(screen.getByTestId('workflowFormEditorMessageReference')).toHaveTextContent('host');
+      expect(screen.getByTestId('workflowFormEditorMessageHint')).toBeInTheDocument();
+      expect(screen.queryByTestId('workflowFormEditorEditMessage')).not.toBeInTheDocument();
+      expect(screen.getByTestId('workflowFormEditorPreviewOnly')).toHaveTextContent(
+        'Nothing is sent from here'
+      );
+      const preview = JSON.parse(screen.getByTestId('workflowFormPreviewStub').textContent ?? '');
+      expect(Object.keys(preview.schema.properties)).toEqual(['note', 'urgent']);
+      expect(preview.ui.note).toEqual({ 'ui:widget': 'textarea', 'ui:help': 'Be brief' });
 
-  it('has no such note without a channel', () => {
-    renderPanel();
-    openEditor();
+      expect(
+        within(screen.getByTestId('workflowFormPreviewSubFlyout')).getByRole('heading', {
+          name: 'Preview',
+        })
+      ).toBeInTheDocument();
+      expect(screen.getByTestId('workflowStepConfigPanel')).toBeInTheDocument();
 
-    expect(screen.queryByTestId('workflowFormEditorPreviewNote')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('workflowFormPreviewClose'));
+      expect(screen.queryByTestId('workflowFormPreviewSubFlyout')).not.toBeInTheDocument();
+      expect(screen.getByTestId('workflowStepConfigPanel')).toBeInTheDocument();
+    });
+
+    it('shows a question added in the panel', () => {
+      renderPanel();
+      fireEvent.click(screen.getByTestId('workflowFormQuestion-add'));
+      openPreview();
+
+      const preview = JSON.parse(screen.getByTestId('workflowFormPreviewStub').textContent ?? '');
+      expect(Object.keys(preview.schema.properties)).toEqual(['note', 'urgent', 'question_1']);
+    });
+
+    it('notes the simpler form of Slack and email links only when a channel is set', () => {
+      renderPanel(
+        `${FRAGMENT}  channels:\n    email:\n      connector-id: mail\n      to:\n        - a@example.com\n`
+      );
+      openPreview();
+
+      expect(screen.getByTestId('workflowFormEditorPreviewNote')).toHaveTextContent(
+        'Slack and email links show a simpler form for now.'
+      );
+    });
+
+    it('has no such note without a channel', () => {
+      renderPanel();
+      openPreview();
+
+      expect(screen.queryByTestId('workflowFormEditorPreviewNote')).not.toBeInTheDocument();
+    });
   });
 
   it('opens a schema the form editor cannot take as JSON', () => {
@@ -204,19 +243,14 @@ describe('StepConfigPanel form editor (waitForInput)', () => {
   });
 
   describe('when the workflow cannot be edited', () => {
-    it('opens the questions to look at, without a way to change them', () => {
+    it('shows the questions to look at, without a way to change them', () => {
       renderPanel(FRAGMENT, true);
 
-      expect(screen.getByTestId('workflowStepConfigField-with.schema-edit')).toHaveTextContent(
-        'View form'
-      );
-      openEditor();
-
-      expect(screen.getByTestId('workflowFormEditorSubFlyout')).toBeInTheDocument();
+      expect(screen.getByTestId('workflowFormQuestionsInline')).toBeInTheDocument();
       expect(screen.queryByTestId('workflowFormQuestion-add')).not.toBeInTheDocument();
-      expect(screen.queryByTestId('workflowFormEditorSubFlyoutDone')).not.toBeInTheDocument();
       expect(screen.queryByTestId('workflowFormEditorYamlNote')).not.toBeInTheDocument();
-      expect(screen.getByTestId('workflowFormEditorEditMessage')).toHaveTextContent('View message');
+      openPreview();
+      expect(screen.getByTestId('workflowFormPreviewSubFlyout')).toBeInTheDocument();
     });
 
     it('opens a schema the form editor cannot take as JSON that cannot be typed in', () => {
@@ -237,36 +271,7 @@ describe('StepConfigPanel form editor (waitForInput)', () => {
     });
   });
 
-  describe('the message and the questions of a step', () => {
-    it('goes from the questions to the message and back with one click each', () => {
-      renderPanel();
-      openEditor();
-
-      fireEvent.click(screen.getByTestId('workflowFormEditorEditMessage'));
-      expect(screen.getByTestId('workflowFieldEditorSubFlyoutTitle')).toHaveTextContent('Message');
-      expect(screen.queryByTestId('workflowFormEditorSubFlyout')).not.toBeInTheDocument();
-
-      fireEvent.click(screen.getByTestId('workflowFieldEditorSubFlyoutSibling'));
-      expect(screen.getByTestId('workflowFormEditorSubFlyout')).toBeInTheDocument();
-    });
-
-    it('goes back to the questions from a message opened from them, and says so', () => {
-      renderPanel();
-      openEditor();
-      fireEvent.click(screen.getByTestId('workflowFormEditorEditMessage'));
-
-      expect(screen.getByTestId('workflowFieldEditorSubFlyoutBack')).toHaveTextContent(
-        'Back to questions'
-      );
-      fireEvent.click(screen.getByTestId('workflowFieldEditorSubFlyoutBack'));
-
-      expect(screen.getByTestId('workflowFormEditorSubFlyout')).toBeInTheDocument();
-      // Back from the questions then goes to the step form, as ever.
-      fireEvent.click(screen.getByTestId('workflowFormEditorSubFlyoutBack'));
-      expect(screen.queryByTestId('workflowFormEditorSubFlyout')).not.toBeInTheDocument();
-      expect(screen.queryByTestId('workflowFieldEditorSubFlyout')).not.toBeInTheDocument();
-    });
-
+  describe('the message of a step', () => {
     it('goes back to the step form from a message opened there', () => {
       renderPanel();
       const messageRow = screen
@@ -279,16 +284,6 @@ describe('StepConfigPanel form editor (waitForInput)', () => {
 
       expect(screen.queryByTestId('workflowFieldEditorSubFlyout')).not.toBeInTheDocument();
       expect(screen.queryByTestId('workflowFormEditorSubFlyout')).not.toBeInTheDocument();
-    });
-
-    it('offers to write a message when there is none', () => {
-      renderPanel(
-        'name: ask\ntype: waitForInput\nwith:\n  schema:\n    type: object\n    properties:\n      a:\n        type: string\n'
-      );
-      openEditor();
-
-      expect(screen.getByTestId('workflowFormEditorEditMessage')).toHaveTextContent('Add message');
-      expect(screen.queryByTestId('workflowFormEditorMessage')).not.toBeInTheDocument();
     });
   });
 });

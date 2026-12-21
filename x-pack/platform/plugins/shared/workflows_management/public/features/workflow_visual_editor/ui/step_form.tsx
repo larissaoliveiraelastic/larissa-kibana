@@ -22,6 +22,7 @@ import { i18n } from '@kbn/i18n';
 import { FormQuestionsField } from './form_questions_field';
 import { StepFieldRow } from './step_field_row';
 import { SwitchCasesField } from './switch_cases_field';
+import type { FormDefinition } from '../../../shared/ui/schema_property_builder';
 import type { buildDataReferenceCatalog } from '../lib/build_data_reference_catalog';
 import type { ParsedStepFragment } from '../lib/parse_step_fragment';
 import type { StepFormField } from '../lib/step_form_schema';
@@ -38,6 +39,7 @@ export function StepForm({
   onChange,
   onDraftErrorChange,
   onExpandField,
+  onFormChange,
   readOnly = false,
 }: {
   stepType: string;
@@ -52,6 +54,8 @@ export function StepForm({
   onChange: (field: StepFormField, value: unknown) => void;
   onDraftErrorChange: (id: string, error: string | undefined) => void;
   onExpandField: (field: StepFormField) => void;
+  /** Writes the questions of a `form` field and their layout hints, edited in place. */
+  onFormChange?: (field: StepFormField, definition: FormDefinition) => void;
   /** Shows the form without offering to add or remove optional fields. */
   readOnly?: boolean;
 }) {
@@ -61,14 +65,17 @@ export function StepForm({
 
   // Primary = required or `advanced: false` (promoted). Everything else is optional
   // and only appears after the user adds it (or when it already has a value).
-  const { primaryFields, optionalFields } = useMemo(() => {
+  // The questions of a form get a section of their own, under Inputs.
+  const { primaryFields, optionalFields, questionFields } = useMemo(() => {
     const primary: StepFormField[] = [];
     const optional: StepFormField[] = [];
+    const questions: StepFormField[] = [];
     for (const field of fields) {
-      if (field.required || field.advanced === false) primary.push(field);
+      if (field.kind === 'form') questions.push(field);
+      else if (field.required || field.advanced === false) primary.push(field);
       else optional.push(field);
     }
-    return { primaryFields: primary, optionalFields: optional };
+    return { primaryFields: primary, optionalFields: optional, questionFields: questions };
   }, [fields]);
 
   const optionalById = useMemo(() => {
@@ -122,6 +129,9 @@ export function StepForm({
     '.workflowStepConfigFieldRow + .workflowStepConfigFieldRow': {
       marginTop: euiTheme.size.l,
     },
+    '.workflowStepConfigFieldRow + .workflowStepConfigAddOptionalRow': {
+      marginTop: euiTheme.size.base,
+    },
   };
 
   const removeOptionalField = useCallback(
@@ -153,11 +163,13 @@ export function StepForm({
       return (
         <div key={fieldId(field)} className="workflowStepConfigFieldRow">
           <FormQuestionsField
+            inSection
             label={field.label}
             description={field.description}
             schema={step.read(field.path)}
             ui={step.read([...field.path.slice(0, -1), FORM_UI_KEY])}
             onEdit={() => onExpandField(field)}
+            onChange={onFormChange ? (definition) => onFormChange(field, definition) : undefined}
             data-test-subj={`workflowStepConfigField-${field.path.join('.')}`}
           />
         </div>
@@ -222,8 +234,8 @@ export function StepForm({
             }}
             data-test-subj="workflowStepConfigAddOptionalField"
           >
-            {i18n.translate('workflows.stepConfigPanel.addOptionalField', {
-              defaultMessage: 'Add optional',
+            {i18n.translate('workflows.stepConfigPanel.addOptionalInput', {
+              defaultMessage: 'Add optional input',
             })}
           </EuiButtonEmpty>
         }
@@ -235,7 +247,17 @@ export function StepForm({
       </EuiPopover>
     ) : undefined;
 
-  return (
+  const sectionCss = {
+    // Keep the section title reachable while the form scrolls beneath it.
+    '.euiAccordion__triggerWrapper': {
+      position: 'sticky' as const,
+      top: 0,
+      zIndex: 2,
+      background: euiTheme.colors.backgroundBasePlain,
+    },
+  };
+
+  const inputsSection = (
     <EuiAccordion
       id={inputsAccordionId}
       initialIsOpen
@@ -249,17 +271,8 @@ export function StepForm({
           </h4>
         </EuiTitle>
       }
-      extraAction={addOptionalButton}
       data-test-subj="workflowStepConfigPanelAccordion-inputs"
-      css={{
-        // Keep the Inputs row reachable while the form scrolls beneath it.
-        '.euiAccordion__triggerWrapper': {
-          position: 'sticky',
-          top: 0,
-          zIndex: 2,
-          background: euiTheme.colors.backgroundBasePlain,
-        },
-      }}
+      css={sectionCss}
     >
       <div data-test-subj="workflowStepConfigPanelForm" css={{ paddingTop: 12 }}>
         {fields.length === 0 ? (
@@ -297,9 +310,23 @@ export function StepForm({
           <div css={formStackCss} data-test-subj="workflowStepConfigPrimaryFields">
             {primaryFields.map((field) => renderField(field, { removable: false }))}
             {revealedOptionalFields.map((field) => renderField(field, { removable: true }))}
+            {addOptionalButton ? (
+              <div className="workflowStepConfigAddOptionalRow">{addOptionalButton}</div>
+            ) : null}
+            {questionFields.map((field) => (
+              <div
+                key={fieldId(field)}
+                css={{ marginTop: euiTheme.size.l }}
+                data-test-subj="workflowStepConfigQuestions"
+              >
+                {renderField(field, { removable: false })}
+              </div>
+            ))}
           </div>
         )}
       </div>
     </EuiAccordion>
   );
+
+  return inputsSection;
 }
